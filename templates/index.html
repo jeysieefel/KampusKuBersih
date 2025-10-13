@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+
+{% block title %}Beranda - Sistem Pelaporan Kampus{% endblock %}
+
+{% block content %}
+<section class="hero">
+    <div class="container">
+        <h1>Selamat Datang di KampusKuBersih</h1>
+        <p>Sistem pelaporan lingkungan kampus yang memudahkan mahasiswa dan staf untuk melaporkan masalah serta meningkatkan kualitas lingkungan kampus.</p>
+        {% if not current_user.is_authenticated %}
+            <a href="{{ url_for('register') }}" class="btn">Daftar Sekarang</a>
+            <a href="{{ url_for('login') }}" class="btn btn-outline">Login</a>
+        {% else %}
+            {% if current_user.role == 'student' %}
+                <a href="{{ url_for('new_report') }}" class="btn">Buat Laporan Baru</a>
+            {% else %}
+                <a href="{{ url_for('admin_dashboard') }}" class="btn">Dashboard Admin</a>
+            {% endif %}
+        {% endif %}
+    </div>
+</section>
+
+<section class="features">
+    <div class="container">
+        <h2 style="text-align: center; margin-bottom: 3rem;">Mengapa Menggunakan KampusKuBersih?</h2>
+        <div class="features-grid">
+            <div class="feature-card">
+                <div class="feature-icon">
+                    <i class="fas fa-bullhorn"></i>
+                </div>
+                <h3>Pelaporan Mudah</h3>
+                <p>Laporkan masalah dengan mudah melalui formulir yang sederhana dan intuitif.</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">
+                    <i class="fas fa-chart-line"></i>
+                </div>
+                <h3>Pemantauan Real-time</h3>
+                <p>Pantau status laporan Anda secara real-time dengan progress bar yang informatif.</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">
+                    <i class="fas fa-comments"></i>
+                </div>
+                <h3>Komunikasi Dua Arah</h3>
+                <p>Berinteraksi dengan admin melalui sistem komentar untuk klarifikasi dan update.</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">
+                    <i class="fas fa-trophy"></i>
+                </div>
+                <h3>Sistem Poin & Peringkat</h3>
+                <p>Dapatkan poin untuk setiap laporan dan lihat peringkat Anda di leaderboard.</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="stats" style="background-color: var(--light-color); padding: 4rem 0;">
+    <div class="container">
+        <h2 style="text-align: center; margin-bottom: 3rem;">Statistik Kami</h2>
+        <div class="stats-grid">
+            <div class="stat-card">
+                <h3>{{ total_reports }}</h3>
+                <p>Total Laporan</p>
+            </div>
+            <div class="stat-card">
+                <h3>{{ resolved_reports }}</h3>
+                <p>Laporan Selesai</p>
+            </div>
+            <div class="stat-card">
+                <h3>{{ total_reports - resolved_reports }}</h3>
+                <p>Dalam Proses</p>
+            </div>
+            <div class="stat-card">
+                <h3>98%</h3>
+                <p>Tingkat Kepuasan</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section style="padding: 4rem 0;">
+    <div class="container">
+        <div class="card">
+            <div class="card-header">
+                <h2>Testimoni Pengguna</h2>
+            </div>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 2rem;">
+                <div class="testimonial">
+                    <p>"Sangat membantu! Laporan kami tentang PC yang mati sudah diperbaiki dalam 2 hari."</p>
+                    <div style="margin-top: 1rem; font-weight: bold;">- Dewi dan Yuli, Mahasiswa Rekayasa Keamanan Siber</div>
+                </div>
+                <div class="testimonial">
+                    <p>"Sistem yang efisien. Sebagai admin, saya bisa dengan mudah memantau dan menindaklanjuti laporan."</p>
+                    <div style="margin-top: 1rem; font-weight: bold;">- Verawati, Staff dan Admin</div>
+                </div>
+                <div class="testimonial">
+                    <p>"Fitur poin dan leaderboard membuat saya termotivasi untuk terus melaporkan masalah di kampus."</p>
+                    <div style="margin-top: 1rem; font-weight: bold;">- Jessica, Mahasiswa Rekayasa Keamanan Siber</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}
+

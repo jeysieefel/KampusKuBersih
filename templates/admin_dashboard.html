@@ -1,0 +1,267 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard Admin - Sistem Pelaporan Kampus{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.css">
+{% endblock %}
+
+{% block content %}
+<div class="dashboard-header">
+    <h1>Dashboard Admin</h1>
+    <p>Selamat datang, {{ current_user.username }}! Kelola laporan dari mahasiswa</p>
+</div>
+
+<div class="stats-grid">
+    <div class="stat-card">
+        <div class="stat-icon">
+            <i class="fas fa-file-alt"></i>
+        </div>
+        <div class="stat-info">
+            <h3>{{ total_reports }}</h3>
+            <p>Total Laporan</p>
+        </div>
+    </div>
+    
+    <div class="stat-card">
+        <div class="stat-icon">
+            <i class="fas fa-clock"></i>
+        </div>
+        <div class="stat-info">
+            <h3>{{ submitted_reports }}</h3>
+            <p>Menunggu</p>
+        </div>
+    </div>
+    
+    <div class="stat-card">
+        <div class="stat-icon">
+            <i class="fas fa-spinner"></i>
+        </div>
+        <div class="stat-info">
+            <h3>{{ in_progress_reports }}</h3>
+            <p>Diproses</p>
+        </div>
+    </div>
+    
+    <div class="stat-card">
+        <div class="stat-icon">
+            <i class="fas fa-check-circle"></i>
+        </div>
+        <div class="stat-info">
+            <h3>{{ resolved_reports }}</h3>
+            <p>Selesai</p>
+        </div>
+    </div>
+</div>
+
+<div class="dashboard-actions">
+    <a href="{{ url_for('admin_reports') }}" class="btn btn-primary">
+        <i class="fas fa-list"></i> Kelola Semua Laporan
+    </a>
+    <a href="{{ url_for('manage_categories') }}" class="btn btn-outline">
+        <i class="fas fa-tags"></i> Kelola Kategori
+    </a>
+    <a href="{{ url_for('manage_locations') }}" class="btn btn-outline">
+        <i class="fas fa-map-marker-alt"></i> Kelola Lokasi
+    </a>
+</div>
+
+<div class="charts-grid">
+    <div class="chart-container">
+        <div class="chart-header">
+            <h3>Laporan per Kategori</h3>
+        </div>
+        <canvas id="categoryChart"></canvas>
+    </div>
+    
+    <div class="chart-container">
+        <div class="chart-header">
+            <h3>Tren Bulanan</h3>
+        </div>
+        <canvas id="monthlyTrendChart"></canvas>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h2>Laporan Terbaru</h2>
+        <a href="{{ url_for('admin_reports') }}" class="btn btn-outline">Lihat Semua</a>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>No. Tiket</th>
+                        <th>Judul</th>
+                        <th>Kategori</th>
+                        <th>Lokasi</th>
+                        <th>Status</th>
+                        <th>Prioritas</th>
+                        <th>Tanggal</th>
+                        <th>Aksi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for report in reports %}
+                    <tr>
+                        <td>{{ report.ticket_number }}</td>
+                        <td>{{ report.title }}</td>
+                        <td>{{ report.category }}</td>
+                        <td>{{ report.location }}</td>
+                        <td>
+                            <span class="badge badge-{{ report.status }}">{{ report.status|replace('_', ' ')|title }}</span>
+                        </td>
+                        <td>
+                            <span class="badge badge-{{ report.priority }}">{{ report.priority|title }}</span>
+                        </td>
+                        <td>{{ report.created_at.strftime('%d/%m/%Y') }}</td>
+                        <td>
+                            <a href="{{ url_for('report_detail', report_id=report.id) }}" class="btn btn-sm btn-outline">Detail</a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Category Chart
+    const categoryCtx = document.getElementById('categoryChart').getContext('2d');
+    const categoryChart = new Chart(categoryCtx, {
+        type: 'pie',
+        data: {
+            labels: {{ category_data|map(attribute='name')|list|tojson }},
+            datasets: [{
+                data: {{ category_data|map(attribute='count')|list|tojson }},
+                backgroundColor: [
+                    '#3498db', '#2ecc71', '#e74c3c', '#f39c12', '#9b59b6',
+                    '#1abc9c', '#d35400', '#34495e', '#7f8c8d', '#27ae60'
+                ]
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: {
+                    position: 'bottom'
+                }
+            }
+        }
+    });
+
+    // Monthly Trend Chart
+    const trendCtx = document.getElementById('monthlyTrendChart').getContext('2d');
+    const trendChart = new Chart(trendCtx, {
+        type: 'line',
+        data: {
+            labels: ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun'],
+            datasets: [{
+                label: 'Jumlah Laporan',
+                data: [12, 19, 15, 25, 22, 30],
+                borderColor: '#3498db',
+                backgroundColor: 'rgba(52, 152, 219, 0.1)',
+                fill: true,
+                tension: 0.4
+            }]
+        },
+        options: {
+            responsive: true,
+            scales: {
+                y: {
+                    beginAtZero: true
+                }
+            }
+        }
+    });
+});
+</script>
+
+<style>
+.dashboard-header {
+    margin-bottom: 2rem;
+}
+
+.stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1.5rem;
+    margin-bottom: 2rem;
+}
+
+.stat-card {
+    background-color: var(--bg-color);
+    border-radius: 8px;
+    box-shadow: var(--shadow);
+    padding: 1.5rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    border-left: 4px solid var(--primary-color);
+}
+
+.stat-icon {
+    font-size: 2rem;
+    color: var(--primary-color);
+}
+
+.stat-info h3 {
+    font-size: 2rem;
+    margin-bottom: 0.25rem;
+}
+
+.stat-info p {
+    color: var(--text-color);
+    opacity: 0.8;
+    margin: 0;
+}
+
+.dashboard-actions {
+    display: flex;
+    gap: 1rem;
+    margin-bottom: 2rem;
+    flex-wrap: wrap;
+}
+
+.charts-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+    gap: 2rem;
+    margin-bottom: 2rem;
+}
+
+.chart-container {
+    background-color: var(--bg-color);
+    border-radius: 8px;
+    box-shadow: var(--shadow);
+    padding: 1.5rem;
+}
+
+.chart-header {
+    margin-bottom: 1rem;
+}
+
+.table-responsive {
+    overflow-x: auto;
+}
+
+.btn-sm {
+    padding: 0.25rem 0.5rem;
+    font-size: 0.8rem;
+}
+
+@media (max-width: 768px) {
+    .charts-grid {
+        grid-template-columns: 1fr;
+    }
+    
+    .dashboard-actions {
+        flex-direction: column;
+    }
+}
+</style>
+{% endblock %}

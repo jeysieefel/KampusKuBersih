@@ -1,0 +1,622 @@
+{% extends "base.html" %}
+
+{% block title %}Kelola Laporan - Sistem Pelaporan Kampus{% endblock %}
+
+{% block content %}
+<div class="dashboard-header">
+    <h1>Kelola Laporan</h1>
+    <p>Kelola semua laporan dari mahasiswa</p>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h2>Filter Laporan</h2>
+    </div>
+    <div class="card-body">
+        <div class="filter-section">
+            <div class="filter-grid">
+                <div class="form-group">
+                    <label for="category-filter" class="form-label">Kategori</label>
+                    <select class="form-select" id="category-filter">
+                        <option value="">Semua Kategori</option>
+                        {% for category in categories %}
+                        <option value="{{ category.name }}" {% if current_filters.category == category.name %}selected{% endif %}>
+                            {{ category.name }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label for="location-filter" class="form-label">Lokasi</label>
+                    <select class="form-select" id="location-filter">
+                        <option value="">Semua Lokasi</option>
+                        {% for location in locations %}
+                        <option value="{{ location.name }}" {% if current_filters.location == location.name %}selected{% endif %}>
+                            {{ location.name }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label for="status-filter" class="form-label">Status</label>
+                    <select class="form-select" id="status-filter">
+                        <option value="">Semua Status</option>
+                        <option value="submitted" {% if current_filters.status == 'submitted' %}selected{% endif %}>Terkirim</option>
+                        <option value="in_progress" {% if current_filters.status == 'in_progress' %}selected{% endif %}>Diproses</option>
+                        <option value="resolved" {% if current_filters.status == 'resolved' %}selected{% endif %}>Selesai</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label for="priority-filter" class="form-label">Prioritas</label>
+                    <select class="form-select" id="priority-filter">
+                        <option value="">Semua Prioritas</option>
+                        <option value="low" {% if current_filters.priority == 'low' %}selected{% endif %}>Rendah</option>
+                        <option value="medium" {% if current_filters.priority == 'medium' %}selected{% endif %}>Sedang</option>
+                        <option value="high" {% if current_filters.priority == 'high' %}selected{% endif %}>Tinggi</option>
+                    </select>
+                </div>
+            </div>
+            
+            <div class="filter-actions">
+                <button type="button" class="btn btn-primary" onclick="applyFilters()">
+                    <i class="fas fa-filter"></i> Terapkan Filter
+                </button>
+                <button type="button" class="btn btn-outline" onclick="clearFilters()">
+                    <i class="fas fa-times"></i> Hapus Filter
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h2>Daftar Laporan ({{ reports|length }} ditemukan)</h2>
+        <div class="header-actions">
+            <button type="button" class="btn btn-success" onclick="exportToExcel()">
+                <i class="fas fa-file-excel"></i> Export Excel
+            </button>
+        </div>
+    </div>
+    <div class="card-body">
+        {% if reports %}
+        <div class="table-responsive">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>No. Tiket</th>
+                        <th>Judul</th>
+                        <th>Pelapor</th>
+                        <th>Kategori</th>
+                        <th>Lokasi</th>
+                        <th>Status</th>
+                        <th>Prioritas</th>
+                        <th>Tanggal</th>
+                        <th>Aksi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for report in reports %}
+                    <tr id="report-row-{{ report.id }}">
+                        <td>
+                            <strong>{{ report.ticket_number }}</strong>
+                        </td>
+                        <td>
+                            <div class="report-title-cell">
+                                <strong>{{ report.title }}</strong>
+                                {% if report.image_filename %}
+                                <i class="fas fa-camera" title="Memiliki foto"></i>
+                                {% endif %}
+                            </div>
+                        </td>
+                        <td>
+                            {% if report.anonymous %}
+                            <span class="anonymous-badge">Anonim</span>
+                            {% else %}
+                            {{ report.author.username }}
+                            {% endif %}
+                        </td>
+                        <td>{{ report.category }}</td>
+                        <td>{{ report.location }}</td>
+                        <td>
+                            <span class="badge badge-{{ report.status }}">{{ report.status|replace('_', ' ')|title }}</span>
+                        </td>
+                        <td>
+                            <span class="badge badge-{{ report.priority }}">{{ report.priority|title }}</span>
+                        </td>
+                        <td>{{ report.created_at.strftime('%d/%m/%Y') }}</td>
+                        <td>
+                            <div class="action-buttons">
+                                <a href="{{ url_for('report_detail', report_id=report.id) }}" class="btn btn-sm btn-outline" title="Lihat Detail">
+                                    <i class="fas fa-eye"></i>
+                                </a>
+                                {% if report.status != 'resolved' %}
+                                <button type="button" class="btn btn-sm btn-primary" onclick="updateStatus({{ report.id }}, 'resolved')" title="Tandai Selesai">
+                                    <i class="fas fa-check"></i>
+                                </button>
+                                {% else %}
+                                <button type="button" class="btn btn-sm btn-danger" onclick="deleteReport({{ report.id }}, '{{ report.title }}')" title="Hapus Laporan">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <i class="fas fa-inbox"></i>
+            <h3>Tidak ada laporan</h3>
+            <p>Tidak ada laporan yang sesuai dengan filter yang dipilih</p>
+            <button type="button" class="btn btn-outline" onclick="clearFilters()">Tampilkan Semua Laporan</button>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Delete Report Confirmation Modal -->
+<div id="deleteReportModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>Konfirmasi Hapus Laporan</h3>
+            <span class="close">&times;</span>
+        </div>
+        <div class="modal-body">
+            <p>Apakah Anda yakin ingin menghapus laporan "<span id="deleteReportTitle"></span>"?</p>
+            <div class="warning-box">
+                <i class="fas fa-exclamation-triangle"></i>
+                <div>
+                    <strong>Peringatan:</strong>
+                    <p>Tindakan ini akan menghapus laporan beserta semua komentar dan data terkait. Tindakan ini tidak dapat dibatalkan!</p>
+                </div>
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn btn-danger" id="confirmDeleteReportBtn">
+                    <i class="fas fa-trash"></i> Ya, Hapus
+                </button>
+                <button type="button" class="btn btn-outline" onclick="closeDeleteReportModal()">Batal</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+let currentReportId = null;
+let currentReportTitle = null;
+
+function applyFilters() {
+    const category = document.getElementById('category-filter').value;
+    const location = document.getElementById('location-filter').value;
+    const status = document.getElementById('status-filter').value;
+    const priority = document.getElementById('priority-filter').value;
+    
+    let url = window.location.pathname + '?';
+    const params = [];
+    
+    if (category) params.push(`category=${category}`);
+    if (location) params.push(`location=${location}`);
+    if (status) params.push(`status=${status}`);
+    if (priority) params.push(`priority=${priority}`);
+    
+    window.location.href = url + params.join('&');
+}
+
+function clearFilters() {
+    window.location.href = window.location.pathname;
+}
+
+function updateStatus(reportId, status) {
+    if (confirm('Apakah Anda yakin ingin mengubah status laporan ini?')) {
+        fetch(`/report/${reportId}/status`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded',
+            },
+            body: `status=${status}`
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                showNotification('Berhasil', 'Status laporan berhasil diperbarui', 'success');
+                setTimeout(() => {
+                    location.reload();
+                }, 1000);
+            } else {
+                showNotification('Gagal', data.message, 'error');
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            showNotification('Error', 'Terjadi kesalahan saat memperbarui status', 'error');
+        });
+    }
+}
+
+function deleteReport(reportId, reportTitle) {
+    currentReportId = reportId;
+    currentReportTitle = reportTitle;
+    document.getElementById('deleteReportTitle').textContent = reportTitle;
+    document.getElementById('deleteReportModal').style.display = 'block';
+}
+
+function closeDeleteReportModal() {
+    document.getElementById('deleteReportModal').style.display = 'none';
+    currentReportId = null;
+    currentReportTitle = null;
+}
+
+// Delete report confirmation
+document.getElementById('confirmDeleteReportBtn').addEventListener('click', function() {
+    if (!currentReportId) return;
+    
+    fetch(`/admin/reports/${currentReportId}/delete`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            showNotification('Berhasil', data.message, 'success');
+            // Remove the report row from the table
+            const reportRow = document.getElementById(`report-row-${currentReportId}`);
+            if (reportRow) {
+                reportRow.style.opacity = '0';
+                setTimeout(() => {
+                    reportRow.remove();
+                    // Update the report count
+                    const reportCount = document.querySelector('.card-header h2');
+                    if (reportCount) {
+                        const currentCount = parseInt(reportCount.textContent.match(/\d+/)[0]);
+                        reportCount.textContent = reportCount.textContent.replace(
+                            `(${currentCount} ditemukan)`, 
+                            `(${currentCount - 1} ditemukan)`
+                        );
+                    }
+                }, 300);
+            }
+        } else {
+            showNotification('Gagal', data.message, 'error');
+        }
+        closeDeleteReportModal();
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        showNotification('Error', 'Terjadi kesalahan saat menghapus laporan', 'error');
+        closeDeleteReportModal();
+    });
+});
+
+function exportToExcel() {
+    const category = document.getElementById('category-filter').value;
+    const location = document.getElementById('location-filter').value;
+    const status = document.getElementById('status-filter').value;
+    const priority = document.getElementById('priority-filter').value;
+    
+    let url = '/admin/reports/export?';
+    const params = [];
+    
+    if (category) params.push(`category=${category}`);
+    if (location) params.push(`location=${location}`);
+    if (status) params.push(`status=${status}`);
+    if (priority) params.push(`priority=${priority}`);
+    
+    // Show loading state
+    const exportBtn = document.querySelector('.btn-success');
+    const originalText = exportBtn.innerHTML;
+    exportBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Membuat Excel...';
+    exportBtn.disabled = true;
+    
+    // Download the file
+    window.location.href = url + params.join('&');
+    
+    // Reset button after a delay
+    setTimeout(() => {
+        exportBtn.innerHTML = originalText;
+        exportBtn.disabled = false;
+    }, 3000);
+}
+
+// Notification function
+function showNotification(title, message, type) {
+    const notification = document.createElement('div');
+    notification.className = `alert alert-${type} notification`;
+    notification.innerHTML = `
+        <strong>${title}</strong>
+        <p>${message}</p>
+        <button type="button" class="close" data-dismiss="alert">&times;</button>
+    `;
+    
+    let container = document.getElementById('notification-container');
+    if (!container) {
+        container = document.createElement('div');
+        container.id = 'notification-container';
+        container.style.position = 'fixed';
+        container.style.top = '20px';
+        container.style.right = '20px';
+        container.style.zIndex = '9999';
+        container.style.maxWidth = '300px';
+        document.body.appendChild(container);
+    }
+    
+    container.appendChild(notification);
+    
+    setTimeout(() => {
+        notification.style.opacity = '0';
+        setTimeout(() => {
+            notification.remove();
+        }, 300);
+    }, 5000);
+    
+    const closeBtn = notification.querySelector('.close');
+    closeBtn.addEventListener('click', function() {
+        notification.style.opacity = '0';
+        setTimeout(() => {
+            notification.remove();
+        }, 300);
+    });
+}
+
+// Close modals when clicking outside
+window.addEventListener('click', function(event) {
+    const deleteModal = document.getElementById('deleteReportModal');
+    
+    if (event.target === deleteModal) {
+        closeDeleteReportModal();
+    }
+});
+
+// Close modal with X button
+document.querySelector('#deleteReportModal .close').addEventListener('click', closeDeleteReportModal);
+</script>
+
+<style>
+.dashboard-header {
+    margin-bottom: 2rem;
+}
+
+.filter-section {
+    background-color: var(--light-color);
+    padding: 1.5rem;
+    border-radius: 8px;
+}
+
+.filter-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+.filter-actions {
+    display: flex;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+
+.header-actions {
+    display: flex;
+    gap: 1rem;
+}
+
+.table-responsive {
+    overflow-x: auto;
+}
+
+.table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.table th,
+.table td {
+    padding: 0.75rem;
+    border-bottom: 1px solid var(--border-color);
+    text-align: left;
+}
+
+.table th {
+    background-color: var(--light-color);
+    font-weight: 600;
+    position: sticky;
+    top: 0;
+}
+
+.table tr:hover {
+    background-color: var(--light-color);
+}
+
+.report-title-cell {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.report-title-cell i {
+    color: var(--primary-color);
+}
+
+.anonymous-badge {
+    background-color: var(--light-color);
+    color: var(--text-color);
+    padding: 0.25rem 0.5rem;
+    border-radius: 4px;
+    font-size: 0.8rem;
+}
+
+.action-buttons {
+    display: flex;
+    gap: 0.25rem;
+}
+
+.btn-sm {
+    padding: 0.25rem 0.5rem;
+    font-size: 0.8rem;
+    min-width: auto;
+}
+
+.empty-state {
+    text-align: center;
+    padding: 3rem;
+    color: var(--text-color);
+    opacity: 0.7;
+}
+
+.empty-state i {
+    font-size: 4rem;
+    margin-bottom: 1rem;
+    color: var(--border-color);
+}
+
+.empty-state h3 {
+    margin-bottom: 0.5rem;
+}
+
+/* Modal Styles */
+.modal {
+    display: none;
+    position: fixed;
+    z-index: 1000;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(0,0,0,0.5);
+}
+
+.modal-content {
+    background-color: var(--bg-color);
+    margin: 10% auto;
+    padding: 0;
+    border-radius: 8px;
+    width: 90%;
+    max-width: 500px;
+    box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+}
+
+.modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 1.5rem;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.modal-header h3 {
+    margin: 0;
+}
+
+.close {
+    font-size: 1.5rem;
+    cursor: pointer;
+    color: var(--text-color);
+    opacity: 0.7;
+}
+
+.close:hover {
+    opacity: 1;
+}
+
+.modal-body {
+    padding: 1.5rem;
+}
+
+.warning-box {
+    display: flex;
+    gap: 1rem;
+    padding: 1rem;
+    background-color: #fff3cd;
+    border: 1px solid #ffeaa7;
+    border-radius: 4px;
+    margin: 1rem 0;
+    color: #856404;
+}
+
+.warning-box i {
+    font-size: 1.5rem;
+    color: #f39c12;
+}
+
+.warning-box strong {
+    display: block;
+    margin-bottom: 0.25rem;
+}
+
+.warning-box p {
+    margin: 0;
+    font-size: 0.9rem;
+}
+
+.modal-actions {
+    display: flex;
+    gap: 1rem;
+    justify-content: flex-end;
+    margin-top: 1.5rem;
+}
+
+/* Notification Styles */
+.notification {
+    margin-bottom: 1rem;
+    animation: slideIn 0.3s ease;
+}
+
+@keyframes slideIn {
+    from {
+        transform: translateX(100%);
+        opacity: 0;
+    }
+    to {
+        transform: translateX(0);
+        opacity: 1;
+    }
+}
+
+.btn-success {
+    background-color: var(--success-color);
+}
+
+.btn-success:hover {
+    background-color: #219653;
+}
+
+@media (max-width: 768px) {
+    .filter-grid {
+        grid-template-columns: 1fr;
+    }
+    
+    .filter-actions {
+        flex-direction: column;
+    }
+    
+    .header-actions {
+        flex-direction: column;
+        width: 100%;
+        margin-top: 1rem;
+    }
+    
+    .table {
+        font-size: 0.9rem;
+    }
+    
+    .action-buttons {
+        flex-direction: column;
+    }
+    
+    .modal-content {
+        margin: 5% auto;
+        width: 95%;
+    }
+    
+    .modal-actions {
+        flex-direction: column;
+    }
+}
+</style>
+{% endblock %}

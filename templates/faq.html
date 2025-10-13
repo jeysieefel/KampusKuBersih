@@ -1,0 +1,199 @@
+{% extends "base.html" %}
+
+{% block title %}FAQ - Sistem Pelaporan Kampus{% endblock %}
+
+{% block content %}
+<div class="dashboard-header">
+    <h1>Pertanyaan yang Sering Diajukan (FAQ)</h1>
+    <p>Temukan jawaban untuk pertanyaan umum tentang sistem pelaporan kampus</p>
+</div>
+
+<div class="card">
+    <div class="card-body">
+        <div class="faq-section">
+            <h2>Untuk Mahasiswa</h2>
+            
+            <div class="faq-item">
+                <h3>Bagaimana cara membuat laporan?</h3>
+                <p>Klik tombol "Buat Laporan Baru" di dashboard, isi formulir dengan detail masalah, dan kirim. Pastikan untuk menyertakan foto jika memungkinkan.</p>
+            </div>
+            
+            <div class="faq-item">
+                <h3>Jenis masalah apa yang bisa saya laporkan?</h3>
+                <p>Anda dapat melaporkan berbagai masalah seperti: kebersihan, fasilitas rusak, keamanan, parkir, dan masalah lainnya yang mempengaruhi lingkungan kampus.</p>
+            </div>
+            
+            <div class="faq-item">
+                <h3>Apakah laporan saya anonim?</h3>
+                <p>Anda dapat memilih untuk melaporkan secara anonim dengan mencentang opsi "Laporkan secara anonim". Namun, admin tetap dapat melihat identitas Anda untuk keperluan verifikasi.</p>
+            </div>
+            
+            <div class="faq-item">
+                <h3>Bagaimana cara melacak status laporan saya?</h3>
+                <p>Anda dapat melihat status laporan di halaman "Riwayat Laporan". Status akan diperbarui secara real-time oleh admin.</p>
+            </div>
+            
+            <div class="faq-item">
+                <h3>Apa itu sistem poin?</h3>
+                <p>Setiap laporan yang valid memberi Anda 10 poin. Poin ini menentukan peringkat Anda di leaderboard sebagai bentuk apresiasi partisipasi aktif.</p>
+            </div>
+        </div>
+        
+        <div class="faq-section">
+            <h2>Untuk Admin</h2>
+            
+            <div class="faq-item">
+                <h3>Bagaimana cara menanggapi laporan?</h3>
+                <p>Buka detail laporan, gunakan form komentar untuk memberikan tanggapan, dan perbarui status laporan sesuai progres penanganan.</p>
+            </div>
+            
+            <div class="faq-item">
+                <h3>Kapan harus mengubah status laporan?</h3>
+                <p>
+                    - <strong>Terkirim:</strong> Laporan baru masuk<br>
+                    - <strong>Diproses:</strong> Sedang ditangani tim<br>
+                    - <strong>Selesai:</strong> Masalah telah diselesaikan
+                </p>
+            </div>
+            
+            <div class="faq-item">
+                <h3>Bagaimana cara menambah kategori/lokasi baru?</h3>
+                <p>Gunakan menu "Kelola Kategori" atau "Kelola Lokasi" di dashboard admin untuk menambah entri baru.</p>
+            </div>
+        </div>
+        
+        <div class="faq-section">
+            <h2>Tips Pelaporan yang Efektif</h2>
+            
+            <div class="faq-item">
+                <h3>Gunakan Judul yang Jelas</h3>
+                <p>Contoh: "Lampu Koridor Gedung B Lantai 2 Mati" lebih baik daripada "Lampu Mati"</p>
+            </div>
+            
+            <div class="faq-item">
+                <h3>Sertakan Foto</h3>
+                <p>Foto membantu admin memahami masalah dengan lebih baik dan mempercepat penanganan.</p>
+            </div>
+            
+            <div class="faq-item">
+                <h3>Jelaskan Lokasi secara Spesifik</h3>
+                <p>Sebutkan gedung, lantai, ruangan, atau landmark terdekat untuk memudahkan penemuan lokasi.</p>
+            </div>
+            
+            <div class="faq-item">
+                <h3>Laporkan Segera</h3>
+                <p>Laporkan masalah sesegera mungkin setelah ditemukan untuk mencegah kondisi memburuk.</p>
+            </div>
+        </div>
+        
+        <div class="contact-support">
+            <h3>Butuh Bantuan Lebih Lanjut?</h3>
+            <p>Jika Anda memiliki pertanyaan lain, silakan hubungi tim support melalui:</p>
+            <div class="contact-methods">
+                <div class="contact-method">
+                    <i class="fas fa-envelope"></i>
+                    <span>support@kampus.ac.id</span>
+                </div>
+                <div class="contact-method">
+                    <i class="fas fa-phone"></i>
+                    <span>(021) 1234-5678</span>
+                </div>
+                <div class="contact-method">
+                    <i class="fas fa-map-marker-alt"></i>
+                    <span>Gedung Rektorat Lantai 1</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.dashboard-header {
+    margin-bottom: 2rem;
+}
+
+.faq-section {
+    margin-bottom: 3rem;
+}
+
+.faq-section h2 {
+    color: var(--primary-color);
+    margin-bottom: 1.5rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 2px solid var(--border-color);
+}
+
+.faq-item {
+    margin-bottom: 2rem;
+    padding: 1.5rem;
+    background-color: var(--light-color);
+    border-radius: 8px;
+    border-left: 4px solid var(--primary-color);
+}
+
+.faq-item h3 {
+    color: var(--text-color);
+    margin-bottom: 0.5rem;
+    font-size: 1.1rem;
+}
+
+.faq-item p {
+    margin: 0;
+    line-height: 1.6;
+    color: var(--text-color);
+    opacity: 0.9;
+}
+
+.contact-support {
+    margin-top: 3rem;
+    padding: 2rem;
+    background-color: var(--light-color);
+    border-radius: 8px;
+    text-align: center;
+}
+
+.contact-support h3 {
+    margin-bottom: 1rem;
+    color: var(--primary-color);
+}
+
+.contact-methods {
+    display: flex;
+    justify-content: center;
+    gap: 2rem;
+    flex-wrap: wrap;
+    margin-top: 1.5rem;
+}
+
+.contact-method {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 1rem;
+    background-color: var(--bg-color);
+    border-radius: 8px;
+    min-width: 200px;
+}
+
+.contact-method i {
+    color: var(--primary-color);
+    font-size: 1.2rem;
+}
+
+@media (max-width: 768px) {
+    .contact-methods {
+        flex-direction: column;
+        align-items: center;
+    }
+    
+    .contact-method {
+        width: 100%;
+        max-width: 300px;
+    }
+    
+    .faq-item {
+        padding: 1rem;
+    }
+}
+</style>
+{% endblock %}

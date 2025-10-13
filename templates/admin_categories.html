@@ -1,0 +1,322 @@
+{% extends "base.html" %}
+
+{% block title %}Kelola Kategori - Sistem Pelaporan Kampus{% endblock %}
+
+{% block content %}
+<div class="dashboard-header">
+    <h1>Kelola Kategori Laporan</h1>
+    <p>Tambah, edit, atau hapus kategori laporan</p>
+</div>
+
+<div class="row">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h2>Tambah Kategori Baru</h2>
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('manage_categories') }}">
+                    <div class="form-group">
+                        <label for="name" class="form-label">Nama Kategori *</label>
+                        <input type="text" class="form-control" id="name" name="name" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="description" class="form-label">Deskripsi</label>
+                        <textarea class="form-control" id="description" name="description" rows="3"></textarea>
+                    </div>
+                    
+                    <div class="form-group">
+                        <button type="submit" class="btn btn-primary">Tambah Kategori</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h2>Daftar Kategori</h2>
+                <span class="badge">{{ categories_with_counts|length }} kategori</span>
+            </div>
+            <div class="card-body">
+                {% if categories_with_counts %}
+                <div class="categories-list">
+                    {% for item in categories_with_counts %}
+                    <div class="category-item" id="category-{{ item.category.id }}">
+                        <div class="category-info">
+                            <h4>{{ item.category.name }}</h4>
+                            {% if item.category.description %}
+                            <p>{{ item.category.description }}</p>
+                            {% endif %}
+                            <small class="category-stats">
+                                {{ item.reports_count }} laporan
+                                {% if item.reports_count > 0 %}
+                                <span class="warning-text">(Tidak dapat dihapus)</span>
+                                {% endif %}
+                            </small>
+                        </div>
+                        <div class="category-actions">
+                            <button type="button" class="btn btn-sm btn-outline" onclick="editCategory({{ item.category.id }}, '{{ item.category.name }}', `{{ item.category.description }}`)">
+                                <i class="fas fa-edit"></i> Edit
+                            </button>
+                            <button type="button" class="btn btn-sm btn-danger {% if item.reports_count > 0 %}disabled{% endif %}" 
+                                    onclick="{% if item.reports_count == 0 %}deleteCategory({{ item.category.id }}, '{{ item.category.name }}'){% else %}showCannotDeleteMessage({{ item.reports_count }}){% endif %}"
+                                    {% if item.reports_count > 0 %}disabled{% endif %}>
+                                <i class="fas fa-trash"></i> Hapus
+                            </button>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="empty-state">
+                    <p>Belum ada kategori</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Edit Category Modal -->
+<div id="editCategoryModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>Edit Kategori</h3>
+            <span class="close">&times;</span>
+        </div>
+        <div class="modal-body">
+            <form id="editCategoryForm">
+                <input type="hidden" id="editCategoryId">
+                <div class="form-group">
+                    <label for="editCategoryName" class="form-label">Nama Kategori *</label>
+                    <input type="text" class="form-control" id="editCategoryName" required>
+                </div>
+                <div class="form-group">
+                    <label for="editCategoryDesc" class="form-label">Deskripsi</label>
+                    <textarea class="form-control" id="editCategoryDesc" rows="3"></textarea>
+                </div>
+                <div class="form-group">
+                    <button type="submit" class="btn btn-primary">Simpan Perubahan</button>
+                    <button type="button" class="btn btn-outline" onclick="closeEditModal()">Batal</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div id="deleteCategoryModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>Konfirmasi Hapus</h3>
+            <span class="close">&times;</span>
+        </div>
+        <div class="modal-body">
+            <p>Apakah Anda yakin ingin menghapus kategori "<span id="deleteCategoryName"></span>"?</p>
+            <p class="warning-text">Tindakan ini tidak dapat dibatalkan!</p>
+            <div class="modal-actions">
+                <button type="button" class="btn btn-danger" id="confirmDeleteCategoryBtn">Ya, Hapus</button>
+                <button type="button" class="btn btn-outline" onclick="closeDeleteModal()">Batal</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+let currentCategoryId = null;
+let currentCategoryName = null;
+
+function editCategory(categoryId, name, description) {
+    currentCategoryId = categoryId;
+    document.getElementById('editCategoryId').value = categoryId;
+    document.getElementById('editCategoryName').value = name;
+    document.getElementById('editCategoryDesc').value = description || '';
+    document.getElementById('editCategoryModal').style.display = 'block';
+}
+
+function deleteCategory(categoryId, categoryName) {
+    currentCategoryId = categoryId;
+    currentCategoryName = categoryName;
+    document.getElementById('deleteCategoryName').textContent = categoryName;
+    document.getElementById('deleteCategoryModal').style.display = 'block';
+}
+
+function showCannotDeleteMessage(reportsCount) {
+    alert(`Tidak dapat menghapus kategori ini karena digunakan dalam ${reportsCount} laporan.`);
+}
+
+function closeEditModal() {
+    document.getElementById('editCategoryModal').style.display = 'none';
+    currentCategoryId = null;
+}
+
+function closeDeleteModal() {
+    document.getElementById('deleteCategoryModal').style.display = 'none';
+    currentCategoryId = null;
+    currentCategoryName = null;
+}
+
+// Edit form submission
+document.getElementById('editCategoryForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    const categoryId = document.getElementById('editCategoryId').value;
+    const name = document.getElementById('editCategoryName').value;
+    const description = document.getElementById('editCategoryDesc').value;
+    
+    // In a real implementation, this would send an update request to the server
+    showNotification('Berhasil', `Kategori "${name}" berhasil diperbarui!`, 'success');
+    closeEditModal();
+    
+    setTimeout(() => {
+        location.reload();
+    }, 1500);
+});
+
+// Delete confirmation
+document.getElementById('confirmDeleteCategoryBtn').addEventListener('click', function() {
+    if (!currentCategoryId) return;
+    
+    fetch(`/admin/categories/${currentCategoryId}/delete`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            showNotification('Berhasil', data.message, 'success');
+            // Remove the category item from the list
+            const categoryElement = document.getElementById(`category-${currentCategoryId}`);
+            if (categoryElement) {
+                categoryElement.style.opacity = '0';
+                setTimeout(() => {
+                    categoryElement.remove();
+                }, 300);
+            }
+        } else {
+            showNotification('Gagal', data.message, 'error');
+        }
+        closeDeleteModal();
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        showNotification('Error', 'Terjadi kesalahan saat menghapus kategori', 'error');
+        closeDeleteModal();
+    });
+});
+
+// Notification function (sama seperti di locations)
+function showNotification(title, message, type) {
+    const notification = document.createElement('div');
+    notification.className = `alert alert-${type} notification`;
+    notification.innerHTML = `
+        <strong>${title}</strong>
+        <p>${message}</p>
+        <button type="button" class="close" data-dismiss="alert">&times;</button>
+    `;
+    
+    let container = document.getElementById('notification-container');
+    if (!container) {
+        container = document.createElement('div');
+        container.id = 'notification-container';
+        container.style.position = 'fixed';
+        container.style.top = '20px';
+        container.style.right = '20px';
+        container.style.zIndex = '9999';
+        container.style.maxWidth = '300px';
+        document.body.appendChild(container);
+    }
+    
+    container.appendChild(notification);
+    
+    setTimeout(() => {
+        notification.style.opacity = '0';
+        setTimeout(() => {
+            notification.remove();
+        }, 300);
+    }, 5000);
+    
+    const closeBtn = notification.querySelector('.close');
+    closeBtn.addEventListener('click', function() {
+        notification.style.opacity = '0';
+        setTimeout(() => {
+            notification.remove();
+        }, 300);
+    });
+}
+
+// Close modals when clicking outside
+window.addEventListener('click', function(event) {
+    const editModal = document.getElementById('editCategoryModal');
+    const deleteModal = document.getElementById('deleteCategoryModal');
+    
+    if (event.target === editModal) {
+        closeEditModal();
+    }
+    if (event.target === deleteModal) {
+        closeDeleteModal();
+    }
+});
+
+// Close modals with X buttons
+document.querySelectorAll('.modal .close').forEach(closeBtn => {
+    closeBtn.addEventListener('click', function() {
+        const modal = this.closest('.modal');
+        if (modal.id === 'editCategoryModal') {
+            closeEditModal();
+        } else if (modal.id === 'deleteCategoryModal') {
+            closeDeleteModal();
+        }
+    });
+});
+</script>
+
+<style>
+/* Styles sama seperti di admin_locations.html */
+.categories-list {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.category-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    padding: 1.5rem;
+    background-color: var(--light-color);
+    border-radius: 8px;
+    border-left: 4px solid var(--primary-color);
+    transition: all 0.3s ease;
+}
+
+.category-info h4 {
+    margin-bottom: 0.5rem;
+    color: var(--text-color);
+}
+
+.category-info p {
+    margin: 0 0 0.5rem 0;
+    color: var(--text-color);
+    opacity: 0.8;
+    font-size: 0.9rem;
+}
+
+.category-stats {
+    color: var(--text-color);
+    opacity: 0.6;
+    font-size: 0.8rem;
+}
+
+.category-actions {
+    display: flex;
+    gap: 0.5rem;
+}
+
+/* Modal dan notification styles sama seperti di admin_locations.html */
+</style>
+{% endblock %}

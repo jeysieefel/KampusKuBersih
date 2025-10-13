@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Sistem Pelaporan Kampus{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    <header>
+        <div class="container">
+            <nav>
+                <div class="logo">
+                    <a href="{{ url_for('index') }}">KampusKuBersih</a>
+                </div>
+                <ul class="nav-links">
+                    {% if current_user.is_authenticated %}
+                        {% if current_user.role == 'student' %}
+                            <li><a href="{{ url_for('dashboard_student') }}">Dashboard</a></li>
+                            <li><a href="{{ url_for('new_report') }}">Buat Laporan</a></li>
+                            <li><a href="{{ url_for('report_history') }}">Riwayat</a></li>
+                        {% else %}
+                            <li><a href="{{ url_for('admin_dashboard') }}">Dashboard</a></li>
+                            <li><a href="{{ url_for('admin_reports') }}">Kelola Laporan</a></li>
+                            <li><a href="{{ url_for('manage_categories') }}">Kategori</a></li>
+                            <li><a href="{{ url_for('manage_locations') }}">Lokasi</a></li>
+                        {% endif %}
+                        <li><a href="{{ url_for('leaderboard') }}">Peringkat</a></li>
+                        <li><a href="{{ url_for('faq') }}">FAQ</a></li>
+                        <li><a href="{{ url_for('logout') }}">Logout ({{ current_user.username }})</a></li>
+                    {% else %}
+                        <li><a href="{{ url_for('index') }}">Beranda</a></li>
+                        <li><a href="{{ url_for('leaderboard') }}">Peringkat</a></li>
+                        <li><a href="{{ url_for('faq') }}">FAQ</a></li>
+                        <li><a href="{{ url_for('login') }}">Login</a></li>
+                        <li><a href="{{ url_for('register') }}">Daftar</a></li>
+                    {% endif %}
+                </ul>
+                <button class="theme-toggle" id="theme-toggle">
+                    <i class="fas fa-moon"></i>
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <main>
+        <div class="container">
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        <div class="alert alert-{{ 'success' if category == 'success' else 'error' }}">
+                            {{ message }}
+                        </div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+
+            {% block content %}{% endblock %}
+        </div>
+    </main>
+
+    <footer>
+        <div class="container">
+            <div class="footer-content">
+                <div class="footer-info">
+                    <h3>KampusKuBersih</h3>
+                    <p>Sistem Pelaporan Lingkungan Kampus</p>
+                </div>
+                <div class="footer-copyright">
+                    <p>&copy; 2025 KampusKuBersih. All rights reserved.</p>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <script src="{{ url_for('static', filename='js/script.js') }}"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

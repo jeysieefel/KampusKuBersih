@@ -1,0 +1,443 @@
+{% extends "base.html" %}
+
+{% block title %}Leaderboard - Sistem Pelaporan Kampus{% endblock %}
+
+{% block content %}
+<div class="dashboard-header">
+    <h1>Leaderboard Pelapor Peduli Kampus</h1>
+    <p>Top 10 mahasiswa paling aktif dalam melaporkan masalah di kampus</p>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h2>Peringkat Mahasiswa</h2>
+        <div class="header-info">
+            <i class="fas fa-info-circle"></i>
+            <span>Poin didapat dari setiap laporan yang valid</span>
+        </div>
+    </div>
+    <div class="card-body">
+        <div class="leaderboard">
+            {% for user in top_users %}
+            <div class="leaderboard-item {% if loop.index == 1 %}first-place{% elif loop.index == 2 %}second-place{% elif loop.index == 3 %}third-place{% endif %}">
+                <div class="rank">
+                    <span class="rank-number">{{ loop.index }}</span>
+                    {% if loop.index == 1 %}
+                    <i class="fas fa-crown gold"></i>
+                    {% elif loop.index == 2 %}
+                    <i class="fas fa-crown silver"></i>
+                    {% elif loop.index == 3 %}
+                    <i class="fas fa-crown bronze"></i>
+                    {% endif %}
+                </div>
+                
+                <div class="user-info">
+                    <div class="user-avatar">
+                        <i class="fas fa-user"></i>
+                    </div>
+                    <div class="user-details">
+                        <h3>{{ user.username }}</h3>
+                        <p>{{ user.points }} poin • {{ user.reports|length }} laporan</p>
+                    </div>
+                </div>
+                
+                <div class="user-stats">
+                    <div class="stat">
+                        <span class="stat-value">{{ user.reports|selectattr('status', 'equalto', 'resolved')|list|length }}</span>
+                        <span class="stat-label">Selesai</span>
+                    </div>
+                    <div class="stat">
+                        <span class="stat-value">{{ user.reports|selectattr('status', 'equalto', 'in_progress')|list|length }}</span>
+                        <span class="stat-label">Diproses</span>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        
+        {% if current_user.is_authenticated and current_user.role == 'student' %}
+        <div class="user-position">
+            <h3>Posisi Anda</h3>
+            {% set user_rank = none %}
+            {% for user in top_users %}
+                {% if user.id == current_user.id %}
+                    {% set user_rank = loop.index %}
+                {% endif %}
+            {% endfor %}
+            
+            {% if user_rank %}
+            <div class="leaderboard-item current-user">
+                <div class="rank">
+                    <span class="rank-number">{{ user_rank }}</span>
+                </div>
+                
+                <div class="user-info">
+                    <div class="user-avatar">
+                        <i class="fas fa-user"></i>
+                    </div>
+                    <div class="user-details">
+                        <h3>{{ current_user.username }} (Anda)</h3>
+                        <p>{{ current_user.points }} poin • {{ current_user.reports|length }} laporan</p>
+                    </div>
+                </div>
+                
+                <div class="user-stats">
+                    <div class="stat">
+                        <span class="stat-value">{{ current_user.reports|selectattr('status', 'equalto', 'resolved')|list|length }}</span>
+                        <span class="stat-label">Selesai</span>
+                    </div>
+                    <div class="stat">
+                        <span class="stat-value">{{ current_user.reports|selectattr('status', 'equalto', 'in_progress')|list|length }}</span>
+                        <span class="stat-label">Diproses</span>
+                    </div>
+                </div>
+            </div>
+            {% else %}
+            <div class="not-ranked">
+                <p>Anda belum masuk dalam top 10. Terus laporkan masalah untuk naik peringkat!</p>
+                <a href="{{ url_for('new_report') }}" class="btn btn-primary">Buat Laporan Baru</a>
+            </div>
+            {% endif %}
+        </div>
+        {% endif %}
+        
+        <div class="leaderboard-info">
+            <div class="info-item">
+                <i class="fas fa-star gold"></i>
+                <span>Peringkat 1</span>
+            </div>
+            <div class="info-item">
+                <i class="fas fa-star silver"></i>
+                <span>Peringkat 2</span>
+            </div>
+            <div class="info-item">
+                <i class="fas fa-star bronze"></i>
+                <span>Peringkat 3</span>
+            </div>
+            <div class="info-item">
+                <i class="fas fa-circle blue"></i>
+                <span>Posisi Anda</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h3>Bagaimana Cara Naik Peringkat?</h3>
+            </div>
+            <div class="card-body">
+                <div class="tips-list">
+                    <div class="tip">
+                        <i class="fas fa-check-circle"></i>
+                        <span>Laporkan masalah yang valid dan penting</span>
+                    </div>
+                    <div class="tip">
+                        <i class="fas fa-camera"></i>
+                        <span>Sertakan foto bukti yang jelas</span>
+                    </div>
+                    <div class="tip">
+                        <i class="fas fa-map-marker-alt"></i>
+                        <span>Jelaskan lokasi dengan spesifik</span>
+                    </div>
+                    <div class="tip">
+                        <i class="fas fa-clock"></i>
+                        <span>Laporkan sesegera mungkin</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h3>Sistem Poin</h3>
+            </div>
+            <div class="card-body">
+                <div class="points-system">
+                    <div class="point-item">
+                        <span class="point-value">+10 poin</span>
+                        <span class="point-desc">per laporan valid</span>
+                    </div>
+                    <div class="point-item">
+                        <span class="point-value">+5 poin</span>
+                        <span class="point-desc">jika laporan selesai dengan rating bintang 4-5</span>
+                    </div>
+                    <div class="point-item">
+                        <span class="point-value">+2 poin</span>
+                        <span class="point-desc">jika memberikan feedback konstruktif</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.dashboard-header {
+    margin-bottom: 2rem;
+}
+
+.header-info {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.9rem;
+    color: var(--text-color);
+    opacity: 0.8;
+}
+
+.leaderboard {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    margin-bottom: 2rem;
+}
+
+.leaderboard-item {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 1.5rem;
+    background-color: var(--light-color);
+    border-radius: 8px;
+    transition: transform 0.2s;
+}
+
+.leaderboard-item:hover {
+    transform: translateY(-2px);
+}
+
+.leaderboard-item.first-place {
+    background: linear-gradient(135deg, #ffd700, #ffed4e);
+    border: 2px solid #ffd700;
+}
+
+.leaderboard-item.second-place {
+    background: linear-gradient(135deg, #c0c0c0, #e8e8e8);
+    border: 2px solid #c0c0c0;
+}
+
+.leaderboard-item.third-place {
+    background: linear-gradient(135deg, #cd7f32, #e89c5e);
+    border: 2px solid #cd7f32;
+}
+
+.leaderboard-item.current-user {
+    background-color: #e8f4fd;
+    border: 2px solid var(--primary-color);
+}
+
+.rank {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.25rem;
+    min-width: 60px;
+}
+
+.rank-number {
+    font-size: 1.5rem;
+    font-weight: bold;
+    color: var(--text-color);
+}
+
+.first-place .rank-number {
+    color: #b8860b;
+}
+
+.second-place .rank-number {
+    color: #696969;
+}
+
+.third-place .rank-number {
+    color: #8b4513;
+}
+
+.gold { color: #ffd700; }
+.silver { color: #c0c0c0; }
+.bronze { color: #cd7f32; }
+.blue { color: var(--primary-color); }
+
+.user-info {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    flex: 1;
+}
+
+.user-avatar {
+    width: 50px;
+    height: 50px;
+    border-radius: 50%;
+    background-color: var(--primary-color);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-size: 1.2rem;
+}
+
+.user-details h3 {
+    margin: 0 0 0.25rem 0;
+    font-size: 1.1rem;
+}
+
+.user-details p {
+    margin: 0;
+    font-size: 0.9rem;
+    color: var(--text-color);
+    opacity: 0.8;
+}
+
+.user-stats {
+    display: flex;
+    gap: 2rem;
+}
+
+.stat {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.stat-value {
+    font-size: 1.2rem;
+    font-weight: bold;
+    color: var(--primary-color);
+}
+
+.stat-label {
+    font-size: 0.8rem;
+    color: var(--text-color);
+    opacity: 0.7;
+}
+
+.user-position {
+    margin-top: 2rem;
+    padding-top: 2rem;
+    border-top: 2px solid var(--border-color);
+}
+
+.user-position h3 {
+    margin-bottom: 1rem;
+    color: var(--text-color);
+}
+
+.not-ranked {
+    text-align: center;
+    padding: 2rem;
+    background-color: var(--light-color);
+    border-radius: 8px;
+}
+
+.not-ranked p {
+    margin-bottom: 1rem;
+    color: var(--text-color);
+    opacity: 0.8;
+}
+
+.leaderboard-info {
+    display: flex;
+    justify-content: center;
+    gap: 2rem;
+    flex-wrap: wrap;
+    margin-top: 2rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--border-color);
+}
+
+.info-item {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.9rem;
+    color: var(--text-color);
+    opacity: 0.8;
+}
+
+.row {
+    display: flex;
+    gap: 2rem;
+    margin-top: 2rem;
+}
+
+.col-md-6 {
+    flex: 1;
+}
+
+.tips-list {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.tip {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.5rem 0;
+}
+
+.tip i {
+    color: var(--success-color);
+    font-size: 1.1rem;
+}
+
+.points-system {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.point-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.75rem;
+    background-color: var(--light-color);
+    border-radius: 4px;
+}
+
+.point-value {
+    font-weight: bold;
+    color: var(--primary-color);
+}
+
+.point-desc {
+    font-size: 0.9rem;
+    color: var(--text-color);
+    opacity: 0.8;
+}
+
+@media (max-width: 768px) {
+    .leaderboard-item {
+        flex-direction: column;
+        text-align: center;
+        gap: 1rem;
+    }
+    
+    .user-info {
+        flex-direction: column;
+        text-align: center;
+    }
+    
+    .user-stats {
+        justify-content: center;
+    }
+    
+    .row {
+        flex-direction: column;
+    }
+    
+    .leaderboard-info {
+        flex-direction: column;
+        align-items: center;
+        gap: 1rem;
+    }
+}
+</style>
+{% endblock %}

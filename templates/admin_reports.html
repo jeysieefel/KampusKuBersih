@@ -94,7 +94,7 @@
                         <th>Lokasi</th>
                         <th>Status</th>
                         <th>Prioritas</th>
-                        <th>Tanggal</th>
+                        <th>Waktu Dibuat</th>
                         <th>Aksi</th>
                     </tr>
                 </thead>
@@ -102,7 +102,7 @@
                     {% for report in reports %}
                     <tr id="report-row-{{ report.id }}">
                         <td>
-                            <strong>{{ report.ticket_number }}</strong>
+                            <strong class="ticket-number">{{ report.ticket_number }}</strong>
                         </td>
                         <td>
                             <div class="report-title-cell">
@@ -110,13 +110,24 @@
                                 {% if report.image_filename %}
                                 <i class="fas fa-camera" title="Memiliki foto"></i>
                                 {% endif %}
+                                {% if report.comments %}
+                                <i class="fas fa-comments" title="{{ report.comments|length }} komentar" style="color: #3498db; margin-left: 5px;"></i>
+                                {% endif %}
                             </div>
                         </td>
                         <td>
                             {% if report.anonymous %}
-                            <span class="anonymous-badge">Anonim</span>
+                            <div class="user-info">
+                                <span class="anonymous-badge">Anonim</span>
+                            </div>
                             {% else %}
-                            {{ report.author.username }}
+                            <div class="user-info">
+                                <strong>{{ report.author.username }}</strong>
+                                <div class="user-details">
+                                    <small>ID: {{ report.user_id }}</small>
+                                    <small>Laporan: {{ report.author.reports|length }}</small>
+                                </div>
+                            </div>
                             {% endif %}
                         </td>
                         <td>{{ report.category }}</td>
@@ -127,7 +138,17 @@
                         <td>
                             <span class="badge badge-{{ report.priority }}">{{ report.priority|title }}</span>
                         </td>
-                        <td>{{ report.created_at.strftime('%d/%m/%Y') }}</td>
+                        <td>
+                            <div class="timestamp-info">
+                                <div class="date">{{ report.created_at.strftime('%d/%m/%Y') }}</div>
+                                <div class="time">{{ report.created_at.strftime('%H:%M') }} WIB</div>
+                                {% if report.updated_at != report.created_at %}
+                                <div class="updated-info">
+                                    <small>Diupdate: {{ report.updated_at.strftime('%H:%M') }}</small>
+                                </div>
+                                {% endif %}
+                            </div>
+                        </td>
                         <td>
                             <div class="action-buttons">
                                 <a href="{{ url_for('report_detail', report_id=report.id) }}" class="btn btn-sm btn-outline" title="Lihat Detail">
@@ -169,6 +190,20 @@
         </div>
         <div class="modal-body">
             <p>Apakah Anda yakin ingin menghapus laporan "<span id="deleteReportTitle"></span>"?</p>
+            <div class="report-details">
+                <div class="detail-item">
+                    <strong>No. Tiket:</strong>
+                    <span id="deleteReportTicket"></span>
+                </div>
+                <div class="detail-item">
+                    <strong>Pelapor:</strong>
+                    <span id="deleteReportAuthor"></span>
+                </div>
+                <div class="detail-item">
+                    <strong>Dibuat:</strong>
+                    <span id="deleteReportCreated"></span>
+                </div>
+            </div>
             <div class="warning-box">
                 <i class="fas fa-exclamation-triangle"></i>
                 <div>
@@ -189,6 +224,9 @@
 <script>
 let currentReportId = null;
 let currentReportTitle = null;
+let currentReportTicket = null;
+let currentReportAuthor = null;
+let currentReportCreated = null;
 
 function applyFilters() {
     const category = document.getElementById('category-filter').value;
@@ -241,7 +279,37 @@ function updateStatus(reportId, status) {
 function deleteReport(reportId, reportTitle) {
     currentReportId = reportId;
     currentReportTitle = reportTitle;
+    
+    // Get additional report details for confirmation modal
+    const reportRow = document.getElementById(`report-row-${reportId}`);
+    if (reportRow) {
+        currentReportTicket = reportRow.querySelector('.ticket-number').textContent;
+        
+        const userInfo = reportRow.querySelector('.user-info');
+        if (userInfo) {
+            const anonymousBadge = userInfo.querySelector('.anonymous-badge');
+            if (anonymousBadge) {
+                currentReportAuthor = 'Anonim';
+            } else {
+                const username = userInfo.querySelector('strong').textContent;
+                currentReportAuthor = username;
+            }
+        }
+        
+        const timestampInfo = reportRow.querySelector('.timestamp-info');
+        if (timestampInfo) {
+            const date = timestampInfo.querySelector('.date').textContent;
+            const time = timestampInfo.querySelector('.time').textContent;
+            currentReportCreated = `${date} ${time}`;
+        }
+    }
+    
+    // Update modal content
     document.getElementById('deleteReportTitle').textContent = reportTitle;
+    document.getElementById('deleteReportTicket').textContent = currentReportTicket;
+    document.getElementById('deleteReportAuthor').textContent = currentReportAuthor;
+    document.getElementById('deleteReportCreated').textContent = currentReportCreated;
+    
     document.getElementById('deleteReportModal').style.display = 'block';
 }
 
@@ -249,6 +317,9 @@ function closeDeleteReportModal() {
     document.getElementById('deleteReportModal').style.display = 'none';
     currentReportId = null;
     currentReportTitle = null;
+    currentReportTicket = null;
+    currentReportAuthor = null;
+    currentReportCreated = null;
 }
 
 // Delete report confirmation
@@ -274,10 +345,11 @@ document.getElementById('confirmDeleteReportBtn').addEventListener('click', func
                     // Update the report count
                     const reportCount = document.querySelector('.card-header h2');
                     if (reportCount) {
-                        const currentCount = parseInt(reportCount.textContent.match(/\d+/)[0]);
-                        reportCount.textContent = reportCount.textContent.replace(
-                            `(${currentCount} ditemukan)`, 
-                            `(${currentCount - 1} ditemukan)`
+                        const currentText = reportCount.textContent;
+                        const newCount = parseInt(currentText.match(/\d+/)[0]) - 1;
+                        reportCount.textContent = currentText.replace(
+                            `(${currentText.match(/\d+/)[0]} ditemukan)`, 
+                            `(${newCount} ditemukan)`
                         );
                     }
                 }, 300);
@@ -413,6 +485,7 @@ document.querySelector('#deleteReportModal .close').addEventListener('click', cl
 .table {
     width: 100%;
     border-collapse: collapse;
+    font-size: 0.9rem;
 }
 
 .table th,
@@ -420,6 +493,7 @@ document.querySelector('#deleteReportModal .close').addEventListener('click', cl
     padding: 0.75rem;
     border-bottom: 1px solid var(--border-color);
     text-align: left;
+    vertical-align: top;
 }
 
 .table th {
@@ -433,14 +507,42 @@ document.querySelector('#deleteReportModal .close').addEventListener('click', cl
     background-color: var(--light-color);
 }
 
+.ticket-number {
+    font-family: 'Courier New', monospace;
+    font-size: 0.85rem;
+    color: var(--primary-color);
+}
+
 .report-title-cell {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: 0.5rem;
+    flex-wrap: wrap;
 }
 
 .report-title-cell i {
     color: var(--primary-color);
+    font-size: 0.8rem;
+}
+
+.user-info {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.user-details {
+    display: flex;
+    gap: 0.5rem;
+    font-size: 0.75rem;
+    color: var(--text-color);
+    opacity: 0.7;
+}
+
+.user-details small {
+    background-color: var(--light-color);
+    padding: 0.1rem 0.3rem;
+    border-radius: 3px;
 }
 
 .anonymous-badge {
@@ -449,6 +551,30 @@ document.querySelector('#deleteReportModal .close').addEventListener('click', cl
     padding: 0.25rem 0.5rem;
     border-radius: 4px;
     font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.timestamp-info {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+}
+
+.date {
+    font-weight: 600;
+    font-size: 0.85rem;
+}
+
+.time {
+    font-size: 0.75rem;
+    color: var(--text-color);
+    opacity: 0.8;
+}
+
+.updated-info {
+    font-size: 0.7rem;
+    color: var(--success-color);
+    font-style: italic;
 }
 
 .action-buttons {
@@ -528,6 +654,24 @@ document.querySelector('#deleteReportModal .close').addEventListener('click', cl
     padding: 1.5rem;
 }
 
+.report-details {
+    background-color: var(--light-color);
+    padding: 1rem;
+    border-radius: 6px;
+    margin: 1rem 0;
+}
+
+.detail-item {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 0.5rem;
+    font-size: 0.9rem;
+}
+
+.detail-item:last-child {
+    margin-bottom: 0;
+}
+
 .warning-box {
     display: flex;
     gap: 1rem;
@@ -602,11 +746,16 @@ document.querySelector('#deleteReportModal .close').addEventListener('click', cl
     }
     
     .table {
-        font-size: 0.9rem;
+        font-size: 0.8rem;
     }
     
     .action-buttons {
         flex-direction: column;
+    }
+    
+    .user-details {
+        flex-direction: column;
+        gap: 0.1rem;
     }
     
     .modal-content {

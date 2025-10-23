@@ -46,9 +46,9 @@
                     {% for item in categories_with_counts %}
                     <div class="category-item" id="category-{{ item.category.id }}">
                         <div class="category-info">
-                            <h4>{{ item.category.name }}</h4>
+                            <h4 id="category-name-{{ item.category.id }}">{{ item.category.name }}</h4>
                             {% if item.category.description %}
-                            <p>{{ item.category.description }}</p>
+                            <p id="category-desc-{{ item.category.id }}">{{ item.category.description }}</p>
                             {% endif %}
                             <small class="category-stats">
                                 {{ item.reports_count }} laporan
@@ -159,20 +159,63 @@ function closeDeleteModal() {
     currentCategoryName = null;
 }
 
-// Edit form submission
+// Edit form submission - REAL IMPLEMENTATION
 document.getElementById('editCategoryForm').addEventListener('submit', function(e) {
     e.preventDefault();
+    
     const categoryId = document.getElementById('editCategoryId').value;
     const name = document.getElementById('editCategoryName').value;
     const description = document.getElementById('editCategoryDesc').value;
     
-    // In a real implementation, this would send an update request to the server
-    showNotification('Berhasil', `Kategori "${name}" berhasil diperbarui!`, 'success');
-    closeEditModal();
+    if (!name.trim()) {
+        showNotification('Error', 'Nama kategori tidak boleh kosong', 'error');
+        return;
+    }
     
-    setTimeout(() => {
-        location.reload();
-    }, 1500);
+    // Show loading state
+    const submitBtn = this.querySelector('button[type="submit"]');
+    const originalText = submitBtn.innerHTML;
+    submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Menyimpan...';
+    submitBtn.disabled = true;
+    
+    // Send update request to server
+    fetch(`/admin/categories/${categoryId}/edit`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: `name=${encodeURIComponent(name)}&description=${encodeURIComponent(description)}`
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            showNotification('Berhasil', data.message, 'success');
+            
+            // Update the category item in the list
+            const categoryNameElement = document.getElementById(`category-name-${categoryId}`);
+            const categoryDescElement = document.getElementById(`category-desc-${categoryId}`);
+            
+            if (categoryNameElement) {
+                categoryNameElement.textContent = name;
+            }
+            if (categoryDescElement) {
+                categoryDescElement.textContent = description;
+            }
+            
+            closeEditModal();
+        } else {
+            showNotification('Gagal', data.message, 'error');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        showNotification('Error', 'Terjadi kesalahan saat memperbarui kategori', 'error');
+    })
+    .finally(() => {
+        // Reset button state
+        submitBtn.innerHTML = originalText;
+        submitBtn.disabled = false;
+    });
 });
 
 // Delete confirmation
@@ -195,6 +238,12 @@ document.getElementById('confirmDeleteCategoryBtn').addEventListener('click', fu
                 categoryElement.style.opacity = '0';
                 setTimeout(() => {
                     categoryElement.remove();
+                    // Update the category count
+                    const categoryCount = document.querySelector('.card-header .badge');
+                    if (categoryCount) {
+                        const currentCount = parseInt(categoryCount.textContent);
+                        categoryCount.textContent = `${currentCount - 1} kategori`;
+                    }
                 }, 300);
             }
         } else {
@@ -209,7 +258,7 @@ document.getElementById('confirmDeleteCategoryBtn').addEventListener('click', fu
     });
 });
 
-// Notification function (sama seperti di locations)
+// Notification function
 function showNotification(title, message, type) {
     const notification = document.createElement('div');
     notification.className = `alert alert-${type} notification`;
@@ -276,7 +325,20 @@ document.querySelectorAll('.modal .close').forEach(closeBtn => {
 </script>
 
 <style>
-/* Styles sama seperti di admin_locations.html */
+.dashboard-header {
+    margin-bottom: 2rem;
+}
+
+.row {
+    display: flex;
+    gap: 2rem;
+    margin: 2rem 0;
+}
+
+.col-md-6 {
+    flex: 1;
+}
+
 .categories-list {
     display: flex;
     flex-direction: column;

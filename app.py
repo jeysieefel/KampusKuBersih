@@ -1,22 +1,42 @@
+
 import os
-from flask import Flask, render_template, request, jsonify, redirect, url_for, flash, send_from_directory
+import io
+from flask import Flask, render_template, request, jsonify, redirect, url_for, flash, send_from_directory, send_file
 from flask_login import LoginManager, login_user, logout_user, login_required, current_user
 from werkzeug.utils import secure_filename
-from models import db, User, Report, Comment, Feedback, Category, Location
-from datetime import datetime
+from datetime import datetime, timezone
 import uuid
-import io
 import xlsxwriter
-from flask import send_file
 
+# =============================================================
+# TIMEZONE CONFIGURATION - INDONESIA TIME
+# =============================================================
+import pytz
+INDONESIA_TZ = pytz.timezone('Asia/Jakarta')
+
+def get_indonesia_time():
+    """Get current time in Indonesia timezone"""
+    return datetime.now(INDONESIA_TZ)
+
+# =============================================================
+# CONFIGURATION IMPORT
+# =============================================================
+from config import Config
+
+# =============================================================
+# MODEL IMPORTS
+# =============================================================
+from models import db, User, Report, Comment, Feedback, Category, Location
+
+# =============================================================
+# FLASK APP INITIALIZATION
+# =============================================================
 app = Flask(__name__)
-app.config['SECRET_KEY'] = 'your-secret-key-here'
-app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///campus_reporting.db'
-app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
-app.config['UPLOAD_FOLDER'] = 'static/uploads'
-app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024  # 16MB max file size
+app.config.from_object(Config)
 
-# Initialize extensions
+# =============================================================
+# EXTENSIONS INITIALIZATION
+# =============================================================
 db.init_app(app)
 login_manager = LoginManager()
 login_manager.init_app(app)
@@ -26,10 +46,10 @@ login_manager.login_view = 'login'
 def load_user(user_id):
     return User.query.get(int(user_id))
 
-# Ensure upload directory exists
+# =============================================================
+# FILE UPLOAD CONFIGURATION
+# =============================================================
 os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
-
-# Allowed file extensions
 ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg', 'gif', 'mp4', 'mov', 'avi'}
 
 def allowed_file(filename):
@@ -39,7 +59,9 @@ def allowed_file(filename):
 def generate_ticket_number():
     return f"CR-{datetime.now().strftime('%Y%m%d')}-{uuid.uuid4().hex[:6].upper()}"
 
-# Routes
+# =============================================================
+# ROUTES
+# =============================================================
 @app.route('/')
 def index():
     # Get some stats for the homepage
@@ -121,7 +143,9 @@ def report_history():
         return redirect(url_for('admin_dashboard'))
     
     user_reports = Report.query.filter_by(user_id=current_user.id).order_by(Report.created_at.desc()).all()
-    return render_template('report_history.html', reports=user_reports)
+    categories = Category.query.all()  # Tambahkan ini
+    
+    return render_template('report_history.html', reports=user_reports, categories=categories)
 
 @app.route('/dashboard/admin')
 @login_required
@@ -182,12 +206,15 @@ def new_report():
             if file and file.filename != '' and allowed_file(file.filename):
                 filename = secure_filename(file.filename)
                 # Add timestamp to avoid filename conflicts
-                filename = f"{datetime.now().strftime('%Y%m%d%H%M%S')}_{filename}"
+                filename = f"{get_indonesia_time().strftime('%Y%m%d%H%M%S')}_{filename}"
                 file.save(os.path.join(app.config['UPLOAD_FOLDER'], filename))
                 image_filename = filename
         
         ticket_number = generate_ticket_number()
         
+        # =============================================================
+        # CREATE REPORT WITH PROPER TIMEZONE AND USER TRACKING
+        # =============================================================
         report = Report(
             title=title,
             description=description,
@@ -198,6 +225,7 @@ def new_report():
             image_filename=image_filename,
             ticket_number=ticket_number,
             user_id=current_user.id
+            # created_at and updated_at will be set automatically by model
         )
         
         db.session.add(report)
@@ -206,6 +234,17 @@ def new_report():
         # Add points to user
         current_user.points += 10
         db.session.commit()
+        
+        # =============================================================
+        # LOG REPORT CREATION FOR DEBUGGING
+        # =============================================================
+        print(f"✅ LAPORAN DIBUAT:")
+        print(f"   - Ticket: {ticket_number}")
+        print(f"   - User: {current_user.username} (ID: {current_user.id})")
+        print(f"   - Anonymous: {anonymous}")
+        print(f"   - Created At: {report.created_at}")
+        print(f"   - WIB Time: {report.get_formatted_created_at()}")
+        # =============================================================
         
         flash('Laporan berhasil dikirim!', 'success')
         return redirect(url_for('dashboard_student'))
@@ -316,6 +355,27 @@ def add_feedback(report_id):
     
     return jsonify({'success': True})
 
+@app.route('/api/reports/<int:report_id>/feedback')
+@login_required
+def get_feedback(report_id):
+    """API untuk mendapatkan data feedback"""
+    report = Report.query.get_or_404(report_id)
+    
+    # Check if user has permission to view this feedback
+    if current_user.role == 'student' and report.user_id != current_user.id:
+        return jsonify({'success': False, 'message': 'Unauthorized'})
+    
+    if not report.feedback:
+        return jsonify({'success': False, 'message': 'Feedback tidak ditemukan'})
+    
+    feedback_data = {
+        'rating': report.feedback.rating,
+        'comment': report.feedback.comment,
+        'created_at': report.feedback.get_formatted_created_at()
+    }
+    
+    return jsonify({'success': True, 'feedback': feedback_data})
+
 @app.route('/admin/reports')
 @login_required
 def admin_reports():
@@ -354,154 +414,6 @@ def admin_reports():
                               'status': status_filter,
                               'priority': priority_filter
                           })
-
-@app.route('/admin/categories', methods=['GET', 'POST'])
-@login_required
-def manage_categories():
-    if current_user.role != 'admin':
-        return redirect(url_for('dashboard_student'))
-    
-    if request.method == 'POST':
-        name = request.form.get('name')
-        description = request.form.get('description')
-        
-        category = Category(name=name, description=description)
-        db.session.add(category)
-        db.session.commit()
-        
-        flash('Kategori berhasil ditambahkan', 'success')
-        return redirect(url_for('manage_categories'))
-    
-    categories = Category.query.all()
-    
-    # Hitung jumlah laporan untuk setiap kategori
-    categories_with_counts = []
-    for category in categories:
-        reports_count = Report.query.filter_by(category=category.name).count()
-        categories_with_counts.append({
-            'category': category,
-            'reports_count': reports_count
-        })
-    
-    return render_template('admin_categories.html', categories_with_counts=categories_with_counts)
-
-@app.route('/admin/locations', methods=['GET', 'POST'])
-@login_required
-def manage_locations():
-    if current_user.role != 'admin':
-        return redirect(url_for('dashboard_student'))
-    
-    if request.method == 'POST':
-        name = request.form.get('name')
-        description = request.form.get('description')
-        
-        location = Location(name=name, description=description)
-        db.session.add(location)
-        db.session.commit()
-        
-        flash('Lokasi berhasil ditambahkan', 'success')
-        return redirect(url_for('manage_locations'))
-    
-    locations = Location.query.all()
-    
-    # Hitung jumlah laporan untuk setiap lokasi
-    locations_with_counts = []
-    for location in locations:
-        reports_count = Report.query.filter_by(location=location.name).count()
-        locations_with_counts.append({
-            'location': location,
-            'reports_count': reports_count
-        })
-    
-    return render_template('admin_locations.html', locations_with_counts=locations_with_counts)
-
-@app.route('/admin/locations/<int:location_id>/delete', methods=['POST'])
-@login_required
-def delete_location(location_id):
-    if current_user.role != 'admin':
-        return jsonify({'success': False, 'message': 'Unauthorized'})
-    
-    location = Location.query.get_or_404(location_id)
-    
-    # Check if location is being used in any reports
-    reports_count = Report.query.filter_by(location=location.name).count()
-    if reports_count > 0:
-        return jsonify({
-            'success': False, 
-            'message': f'Tidak dapat menghapus lokasi karena digunakan dalam {reports_count} laporan'
-        })
-    
-    try:
-        db.session.delete(location)
-        db.session.commit()
-        return jsonify({'success': True, 'message': 'Lokasi berhasil dihapus'})
-    except Exception as e:
-        db.session.rollback()
-        return jsonify({'success': False, 'message': 'Terjadi kesalahan saat menghapus lokasi'})
-
-@app.route('/admin/categories/<int:category_id>/delete', methods=['POST'])
-@login_required
-def delete_category(category_id):
-    if current_user.role != 'admin':
-        return jsonify({'success': False, 'message': 'Unauthorized'})
-    
-    category = Category.query.get_or_404(category_id)
-    
-    # Check if category is being used in any reports
-    reports_count = Report.query.filter_by(category=category.name).count()
-    if reports_count > 0:
-        return jsonify({
-            'success': False, 
-            'message': f'Tidak dapat menghapus kategori karena digunakan dalam {reports_count} laporan'
-        })
-    
-    try:
-        db.session.delete(category)
-        db.session.commit()
-        return jsonify({'success': True, 'message': 'Kategori berhasil dihapus'})
-    except Exception as e:
-        db.session.rollback()
-        return jsonify({'success': False, 'message': 'Terjadi kesalahan saat menghapus kategori'})
-
-@app.route('/leaderboard')
-def leaderboard():
-    # Get top 10 users with most points
-    top_users = User.query.filter_by(role='student').order_by(User.points.desc()).limit(10).all()
-    return render_template('leaderboard.html', top_users=top_users)
-
-@app.route('/faq')
-def faq():
-    return render_template('faq.html')
-
-# API endpoints for statistics
-@app.route('/api/stats')
-@login_required
-def api_stats():
-    if current_user.role != 'admin':
-        return jsonify({'error': 'Unauthorized'})
-    
-    # Monthly trend data (last 6 months)
-    monthly_data = []
-    for i in range(5, -1, -1):
-        month = datetime.now().month - i
-        year = datetime.now().year
-        if month <= 0:
-            month += 12
-            year -= 1
-        
-        count = Report.query.filter(
-            db.extract('year', Report.created_at) == year,
-            db.extract('month', Report.created_at) == month
-        ).count()
-        
-        monthly_data.append({
-            'month': f"{year}-{month:02d}",
-            'count': count
-        })
-    
-    return jsonify({
-        'monthly_trend': monthly_data
-    })
 
 @app.route('/admin/reports/<int:report_id>/delete', methods=['POST'])
 @login_required
@@ -636,9 +548,217 @@ def export_reports():
         mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
     )
 
+@app.route('/admin/categories', methods=['GET', 'POST'])
+@login_required
+def manage_categories():
+    if current_user.role != 'admin':
+        return redirect(url_for('dashboard_student'))
+    
+    if request.method == 'POST':
+        name = request.form.get('name')
+        description = request.form.get('description')
+        
+        category = Category(name=name, description=description)
+        db.session.add(category)
+        db.session.commit()
+        
+        flash('Kategori berhasil ditambahkan', 'success')
+        return redirect(url_for('manage_categories'))
+    
+    categories = Category.query.all()
+    
+    # Hitung jumlah laporan untuk setiap kategori
+    categories_with_counts = []
+    for category in categories:
+        reports_count = Report.query.filter_by(category=category.name).count()
+        categories_with_counts.append({
+            'category': category,
+            'reports_count': reports_count
+        })
+    
+    return render_template('admin_categories.html', categories_with_counts=categories_with_counts)
+
+@app.route('/admin/categories/<int:category_id>/delete', methods=['POST'])
+@login_required
+def delete_category(category_id):
+    if current_user.role != 'admin':
+        return jsonify({'success': False, 'message': 'Unauthorized'})
+    
+    category = Category.query.get_or_404(category_id)
+    
+    # Check if category is being used in any reports
+    reports_count = Report.query.filter_by(category=category.name).count()
+    if reports_count > 0:
+        return jsonify({
+            'success': False, 
+            'message': f'Tidak dapat menghapus kategori karena digunakan dalam {reports_count} laporan'
+        })
+    
+    try:
+        db.session.delete(category)
+        db.session.commit()
+        return jsonify({'success': True, 'message': 'Kategori berhasil dihapus'})
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'success': False, 'message': 'Terjadi kesalahan saat menghapus kategori'})
+
+@app.route('/admin/locations', methods=['GET', 'POST'])
+@login_required
+def manage_locations():
+    if current_user.role != 'admin':
+        return redirect(url_for('dashboard_student'))
+    
+    if request.method == 'POST':
+        name = request.form.get('name')
+        description = request.form.get('description')
+        
+        location = Location(name=name, description=description)
+        db.session.add(location)
+        db.session.commit()
+        
+        flash('Lokasi berhasil ditambahkan', 'success')
+        return redirect(url_for('manage_locations'))
+    
+    locations = Location.query.all()
+    
+    # Hitung jumlah laporan untuk setiap lokasi
+    locations_with_counts = []
+    for location in locations:
+        reports_count = Report.query.filter_by(location=location.name).count()
+        locations_with_counts.append({
+            'location': location,
+            'reports_count': reports_count
+        })
+    
+    return render_template('admin_locations.html', locations_with_counts=locations_with_counts)
+
+@app.route('/admin/locations/<int:location_id>/delete', methods=['POST'])
+@login_required
+def delete_location(location_id):
+    if current_user.role != 'admin':
+        return jsonify({'success': False, 'message': 'Unauthorized'})
+    
+    location = Location.query.get_or_404(location_id)
+    
+    # Check if location is being used in any reports
+    reports_count = Report.query.filter_by(location=location.name).count()
+    if reports_count > 0:
+        return jsonify({
+            'success': False, 
+            'message': f'Tidak dapat menghapus lokasi karena digunakan dalam {reports_count} laporan'
+        })
+    
+    try:
+        db.session.delete(location)
+        db.session.commit()
+        return jsonify({'success': True, 'message': 'Lokasi berhasil dihapus'})
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'success': False, 'message': 'Terjadi kesalahan saat menghapus lokasi'})
+    
+
+@app.route('/admin/locations/<int:location_id>/edit', methods=['POST'])
+@login_required
+def edit_location(location_id):
+    if current_user.role != 'admin':
+        return jsonify({'success': False, 'message': 'Unauthorized'})
+    
+    location = Location.query.get_or_404(location_id)
+    
+    name = request.form.get('name')
+    description = request.form.get('description')
+    
+    if not name:
+        return jsonify({'success': False, 'message': 'Nama lokasi tidak boleh kosong'})
+    
+    try:
+        # Cek jika nama sudah digunakan oleh lokasi lain
+        existing_location = Location.query.filter(Location.name == name, Location.id != location_id).first()
+        if existing_location:
+            return jsonify({'success': False, 'message': 'Nama lokasi sudah digunakan'})
+        
+        location.name = name
+        location.description = description
+        db.session.commit()
+        
+        return jsonify({'success': True, 'message': 'Lokasi berhasil diperbarui'})
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'success': False, 'message': 'Terjadi kesalahan saat memperbarui lokasi'})
+
+@app.route('/admin/categories/<int:category_id>/edit', methods=['POST'])
+@login_required
+def edit_category(category_id):
+    if current_user.role != 'admin':
+        return jsonify({'success': False, 'message': 'Unauthorized'})
+    
+    category = Category.query.get_or_404(category_id)
+    
+    name = request.form.get('name')
+    description = request.form.get('description')
+    
+    if not name:
+        return jsonify({'success': False, 'message': 'Nama kategori tidak boleh kosong'})
+    
+    try:
+        # Cek jika nama sudah digunakan oleh kategori lain
+        existing_category = Category.query.filter(Category.name == name, Category.id != category_id).first()
+        if existing_category:
+            return jsonify({'success': False, 'message': 'Nama kategori sudah digunakan'})
+        
+        category.name = name
+        category.description = description
+        db.session.commit()
+        
+        return jsonify({'success': True, 'message': 'Kategori berhasil diperbarui'})
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'success': False, 'message': 'Terjadi kesalahan saat memperbarui kategori'})
+
+@app.route('/leaderboard')
+def leaderboard():
+    # Get top 10 users with most points
+    top_users = User.query.filter_by(role='student').order_by(User.points.desc()).limit(10).all()
+    return render_template('leaderboard.html', top_users=top_users)
+
+@app.route('/faq')
+def faq():
+    return render_template('faq.html')
+
+# API endpoints for statistics
+@app.route('/api/stats')
+@login_required
+def api_stats():
+    if current_user.role != 'admin':
+        return jsonify({'error': 'Unauthorized'})
+    
+    # Monthly trend data (last 6 months)
+    monthly_data = []
+    for i in range(5, -1, -1):
+        month = datetime.now().month - i
+        year = datetime.now().year
+        if month <= 0:
+            month += 12
+            year -= 1
+        
+        count = Report.query.filter(
+            db.extract('year', Report.created_at) == year,
+            db.extract('month', Report.created_at) == month
+        ).count()
+        
+        monthly_data.append({
+            'month': f"{year}-{month:02d}",
+            'count': count
+        })
+    
+    return jsonify({
+        'monthly_trend': monthly_data
+    })
+
 # Initialize database with sample data
 def init_db():
     with app.app_context():
+        # Create all tables
         db.create_all()
         
         # Create default categories if they don't exist
@@ -679,7 +799,15 @@ def init_db():
             db.session.add(student)
         
         db.session.commit()
+        print("Database initialized successfully!")
 
 if __name__ == '__main__':
+    # Initialize database
     init_db()
-    app.run(debug=True)
+    
+    # Run the application
+    app.run(
+        host='0.0.0.0',
+        port=5000,
+        debug=app.config['DEBUG']
+    )

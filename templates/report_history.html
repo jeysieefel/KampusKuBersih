@@ -8,9 +8,85 @@
     <p>Kelola dan pantau semua laporan yang telah Anda kirim</p>
 </div>
 
+<!-- Filter Section -->
 <div class="card">
     <div class="card-header">
-        <h2>Semua Laporan</h2>
+        <h2>Filter & Pencarian</h2>
+    </div>
+    <div class="card-body">
+        <div class="filter-section">
+            <div class="search-box">
+                <div class="form-group">
+                    <label for="searchInput" class="form-label">
+                        <i class="fas fa-search"></i> Cari Laporan
+                    </label>
+                    <input type="text" class="form-control" id="searchInput" 
+                           placeholder="Cari berdasarkan nomor tiket, judul, kategori, atau lokasi...">
+                </div>
+            </div>
+            
+            <div class="filter-grid">
+                <div class="form-group">
+                    <label for="statusFilter" class="form-label">Status Laporan</label>
+                    <select class="form-select" id="statusFilter">
+                        <option value="all">Semua Status</option>
+                        <option value="submitted">Terkirim</option>
+                        <option value="in_progress">Diproses</option>
+                        <option value="resolved">Selesai</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label for="categoryFilter" class="form-label">Kategori</label>
+                    <select class="form-select" id="categoryFilter">
+                        <option value="all">Semua Kategori</option>
+                        {% for category in categories %}
+                        <option value="{{ category.name }}">{{ category.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label for="priorityFilter" class="form-label">Prioritas</label>
+                    <select class="form-select" id="priorityFilter">
+                        <option value="all">Semua Prioritas</option>
+                        <option value="high">Tinggi</option>
+                        <option value="medium">Sedang</option>
+                        <option value="low">Rendah</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label for="dateFilter" class="form-label">Periode</label>
+                    <select class="form-select" id="dateFilter">
+                        <option value="all">Semua Waktu</option>
+                        <option value="today">Hari Ini</option>
+                        <option value="week">Minggu Ini</option>
+                        <option value="month">Bulan Ini</option>
+                        <option value="last_month">Bulan Lalu</option>
+                    </select>
+                </div>
+            </div>
+            
+            <div class="filter-actions">
+                <button type="button" class="btn btn-primary" onclick="applyFilters()">
+                    <i class="fas fa-filter"></i> Terapkan Filter
+                </button>
+                <button type="button" class="btn btn-outline" onclick="clearFilters()">
+                    <i class="fas fa-times"></i> Hapus Filter
+                </button>
+                <div class="filter-results">
+                    <span id="resultCount">{{ reports|length }}</span> laporan ditemukan
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Reports List -->
+<div class="card">
+    <div class="card-header">
+        <h2>Daftar Laporan</h2>
         <div class="header-actions">
             <a href="{{ url_for('new_report') }}" class="btn btn-primary">
                 <i class="fas fa-plus"></i> Laporan Baru
@@ -19,18 +95,25 @@
     </div>
     <div class="card-body">
         {% if reports %}
-        <div class="reports-list">
+        <div class="reports-list" id="reportsList">
             {% for report in reports %}
-            <div class="report-card">
+            <div class="report-card" data-report-id="{{ report.id }}" 
+                 data-ticket="{{ report.ticket_number|lower }}"
+                 data-title="{{ report.title|lower }}"
+                 data-category="{{ report.category|lower }}"
+                 data-location="{{ report.location|lower }}"
+                 data-status="{{ report.status }}"
+                 data-priority="{{ report.priority }}"
+                 data-date="{{ report.created_at.strftime('%Y-%m-%d') }}">
                 <div class="report-header">
                     <div>
                         <h3 class="report-title">{{ report.title }}</h3>
                         <div class="report-meta">
                             <span class="ticket-number">#{{ report.ticket_number }}</span>
                             <span class="badge badge-{{ report.status }}">{{ report.status|replace('_', ' ')|title }}</span>
-                            <span>{{ report.category }}</span>
-                            <span>{{ report.location }}</span>
-                            <span>{{ report.created_at.strftime('%d %b %Y %H:%M') }}</span>
+                            <span class="category-badge">{{ report.category }}</span>
+                            <span class="location-badge">{{ report.location }}</span>
+                            <span class="date-badge">{{ report.get_formatted_created_at() }}</span>
                         </div>
                     </div>
                     <div class="report-priority">
@@ -68,10 +151,16 @@
                         <a href="{{ url_for('report_detail', report_id=report.id) }}" class="btn btn-outline">
                             <i class="fas fa-eye"></i> Lihat Detail
                         </a>
-                        {% if report.status == 'resolved' and not report.feedback %}
-                        <button type="button" class="btn btn-primary" onclick="showFeedbackModal({{ report.id }})">
-                            <i class="fas fa-star"></i> Beri Rating
-                        </button>
+                        {% if report.status == 'resolved' %}
+                            {% if report.feedback %}
+                            <button type="button" class="btn btn-success" onclick="viewFeedback({{ report.id }})">
+                                <i class="fas fa-star"></i> Lihat Feedback
+                            </button>
+                            {% else %}
+                            <button type="button" class="btn btn-primary" onclick="showFeedbackModal({{ report.id }}, '{{ report.title }}')">
+                                <i class="fas fa-star"></i> Beri Rating
+                            </button>
+                            {% endif %}
                         {% endif %}
                     </div>
                     
@@ -79,12 +168,48 @@
                     <div class="comment-preview">
                         <i class="fas fa-comment"></i>
                         {{ report.comments|length }} komentar
+                        {% set admin_comments = report.comments|selectattr('is_admin')|list %}
+                        {% if admin_comments %}
+                        <span class="admin-reply">✓ Ada balasan admin</span>
+                        {% endif %}
                     </div>
                     {% endif %}
                 </div>
+
+                <!-- Feedback Display untuk laporan yang sudah diberi rating -->
+                {% if report.status == 'resolved' and report.feedback %}
+                <div class="feedback-display">
+                    <div class="feedback-header">
+                        <strong>Feedback Anda:</strong>
+                    </div>
+                    <div class="rating-display">
+                        {% for i in range(1, 6) %}
+                            <span class="star {% if i <= report.feedback.rating %}active{% endif %}">★</span>
+                        {% endfor %}
+                        <span class="rating-text">{{ report.feedback.rating }}/5</span>
+                    </div>
+                    {% if report.feedback.comment %}
+                    <div class="feedback-comment">
+                        <p>"{{ report.feedback.comment }}"</p>
+                    </div>
+                    {% endif %}
+                    <div class="feedback-date">
+                        Dikirim pada {{ report.feedback.get_formatted_created_at() }}
+                    </div>
+                </div>
+                {% endif %}
             </div>
             {% endfor %}
         </div>
+        
+        <!-- No Results Message -->
+        <div id="noResults" class="empty-state" style="display: none;">
+            <i class="fas fa-search"></i>
+            <h3>Tidak ada laporan yang ditemukan</h3>
+            <p>Coba ubah kata kunci pencarian atau filter yang digunakan</p>
+            <button type="button" class="btn btn-outline" onclick="clearFilters()">Tampilkan Semua Laporan</button>
+        </div>
+        
         {% else %}
         <div class="empty-state">
             <i class="fas fa-inbox"></i>
@@ -104,27 +229,45 @@
             <span class="close">&times;</span>
         </div>
         <div class="modal-body">
+            <div class="report-info">
+                <strong>Laporan:</strong>
+                <span id="feedbackReportTitle"></span>
+            </div>
             <form id="feedbackForm">
+                <input type="hidden" id="feedbackReportId">
+                
                 <div class="form-group">
-                    <label class="form-label">Rating Penanganan</label>
-                    <div class="rating">
-                        <span class="star" data-rating="1">★</span>
-                        <span class="star" data-rating="2">★</span>
-                        <span class="star" data-rating="3">★</span>
-                        <span class="star" data-rating="4">★</span>
-                        <span class="star" data-rating="5">★</span>
+                    <label class="form-label">Rating Penanganan *</label>
+                    <div class="rating-input">
+                        <div class="rating-stars">
+                            <span class="star" data-rating="1" title="Sangat Buruk">★</span>
+                            <span class="star" data-rating="2" title="Buruk">★</span>
+                            <span class="star" data-rating="3" title="Cukup">★</span>
+                            <span class="star" data-rating="4" title="Baik">★</span>
+                            <span class="star" data-rating="5" title="Sangat Baik">★</span>
+                        </div>
+                        <div class="rating-labels">
+                            <span>Sangat Buruk</span>
+                            <span>Buruk</span>
+                            <span>Cukup</span>
+                            <span>Baik</span>
+                            <span>Sangat Baik</span>
+                        </div>
+                        <input type="hidden" name="rating" id="ratingValue" required>
                     </div>
-                    <input type="hidden" name="rating" id="ratingValue" required>
                 </div>
                 
                 <div class="form-group">
                     <label for="comment" class="form-label">Komentar (opsional)</label>
-                    <textarea class="form-control" id="comment" name="comment" rows="3" 
-                              placeholder="Bagaimana pengalaman Anda dengan penanganan laporan ini?"></textarea>
+                    <textarea class="form-control" id="comment" name="comment" rows="4" 
+                              placeholder="Bagaimana pengalaman Anda dengan penanganan laporan ini? Apakah ada saran untuk perbaikan?"></textarea>
+                    <small class="form-text">Komentar Anda akan membantu kami meningkatkan pelayanan</small>
                 </div>
                 
                 <div class="form-group">
-                    <button type="submit" class="btn btn-primary">Kirim Feedback</button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-paper-plane"></i> Kirim Feedback
+                    </button>
                     <button type="button" class="btn btn-outline" onclick="closeFeedbackModal()">Batal</button>
                 </div>
             </form>
@@ -132,40 +275,277 @@
     </div>
 </div>
 
+<!-- View Feedback Modal -->
+<div id="viewFeedbackModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>Feedback Anda</h3>
+            <span class="close">&times;</span>
+        </div>
+        <div class="modal-body">
+            <div class="feedback-details">
+                <div class="rating-display-large">
+                    {% for i in range(1, 6) %}
+                        <span class="star">★</span>
+                    {% endfor %}
+                    <span class="rating-text" id="viewRatingText"></span>
+                </div>
+                <div class="feedback-comment-large">
+                    <p id="viewFeedbackComment"></p>
+                </div>
+                <div class="feedback-meta">
+                    <small>Dikirim pada: <span id="viewFeedbackDate"></span></small>
+                </div>
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn btn-outline" onclick="closeViewFeedbackModal()">Tutup</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <script>
 let currentReportId = null;
+let currentReportTitle = null;
+let currentRating = 0;
 
-function showFeedbackModal(reportId) {
+// Filter and Search Functionality
+function applyFilters() {
+    const searchTerm = document.getElementById('searchInput').value.toLowerCase().trim();
+    const statusFilter = document.getElementById('statusFilter').value;
+    const categoryFilter = document.getElementById('categoryFilter').value;
+    const priorityFilter = document.getElementById('priorityFilter').value;
+    const dateFilter = document.getElementById('dateFilter').value;
+    
+    const reportCards = document.querySelectorAll('.report-card');
+    let visibleCount = 0;
+    
+    reportCards.forEach(card => {
+        const ticket = card.getAttribute('data-ticket');
+        const title = card.getAttribute('data-title');
+        const category = card.getAttribute('data-category');
+        const location = card.getAttribute('data-location');
+        const status = card.getAttribute('data-status');
+        const priority = card.getAttribute('data-priority');
+        const date = card.getAttribute('data-date');
+        
+        let matchesSearch = true;
+        let matchesStatus = true;
+        let matchesCategory = true;
+        let matchesPriority = true;
+        let matchesDate = true;
+        
+        // Search filter
+        if (searchTerm) {
+            matchesSearch = ticket.includes(searchTerm) || 
+                           title.includes(searchTerm) || 
+                           category.includes(searchTerm) || 
+                           location.includes(searchTerm);
+        }
+        
+        // Status filter
+        if (statusFilter !== 'all') {
+            matchesStatus = status === statusFilter;
+        }
+        
+        // Category filter
+        if (categoryFilter !== 'all') {
+            matchesCategory = category === categoryFilter.toLowerCase();
+        }
+        
+        // Priority filter
+        if (priorityFilter !== 'all') {
+            matchesPriority = priority === priorityFilter;
+        }
+        
+        // Date filter
+        if (dateFilter !== 'all') {
+            const today = new Date();
+            const reportDate = new Date(date);
+            
+            switch (dateFilter) {
+                case 'today':
+                    matchesDate = reportDate.toDateString() === today.toDateString();
+                    break;
+                case 'week':
+                    const weekAgo = new Date(today);
+                    weekAgo.setDate(today.getDate() - 7);
+                    matchesDate = reportDate >= weekAgo;
+                    break;
+                case 'month':
+                    const monthAgo = new Date(today);
+                    monthAgo.setMonth(today.getMonth() - 1);
+                    matchesDate = reportDate >= monthAgo;
+                    break;
+                case 'last_month':
+                    const thisMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+                    const lastMonth = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+                    matchesDate = reportDate >= lastMonth && reportDate < thisMonth;
+                    break;
+            }
+        }
+        
+        // Show/hide card based on all filters
+        if (matchesSearch && matchesStatus && matchesCategory && matchesPriority && matchesDate) {
+            card.style.display = 'block';
+            visibleCount++;
+        } else {
+            card.style.display = 'none';
+        }
+    });
+    
+    // Update result count
+    document.getElementById('resultCount').textContent = visibleCount;
+    
+    // Show/hide no results message
+    const noResults = document.getElementById('noResults');
+    const reportsList = document.getElementById('reportsList');
+    
+    if (visibleCount === 0 && reportsList) {
+        noResults.style.display = 'block';
+        reportsList.style.display = 'none';
+    } else {
+        noResults.style.display = 'none';
+        if (reportsList) reportsList.style.display = 'block';
+    }
+}
+
+function clearFilters() {
+    // Reset all filter inputs
+    document.getElementById('searchInput').value = '';
+    document.getElementById('statusFilter').value = 'all';
+    document.getElementById('categoryFilter').value = 'all';
+    document.getElementById('priorityFilter').value = 'all';
+    document.getElementById('dateFilter').value = 'all';
+    
+    // Show all reports
+    const reportCards = document.querySelectorAll('.report-card');
+    reportCards.forEach(card => {
+        card.style.display = 'block';
+    });
+    
+    // Update result count
+    document.getElementById('resultCount').textContent = reportCards.length;
+    
+    // Hide no results message
+    const noResults = document.getElementById('noResults');
+    const reportsList = document.getElementById('reportsList');
+    if (noResults) noResults.style.display = 'none';
+    if (reportsList) reportsList.style.display = 'block';
+}
+
+// Real-time search
+document.getElementById('searchInput').addEventListener('input', function() {
+    applyFilters();
+});
+
+// Filter change events
+document.getElementById('statusFilter').addEventListener('change', applyFilters);
+document.getElementById('categoryFilter').addEventListener('change', applyFilters);
+document.getElementById('priorityFilter').addEventListener('change', applyFilters);
+document.getElementById('dateFilter').addEventListener('change', applyFilters);
+
+// Keyboard shortcut for search
+document.addEventListener('keydown', function(e) {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+        e.preventDefault();
+        document.getElementById('searchInput').focus();
+    }
+});
+
+// Feedback Modal Functions
+function showFeedbackModal(reportId, reportTitle) {
     currentReportId = reportId;
+    currentReportTitle = reportTitle;
+    currentRating = 0;
+    
+    document.getElementById('feedbackReportId').value = reportId;
+    document.getElementById('feedbackReportTitle').textContent = reportTitle;
+    document.getElementById('ratingValue').value = '';
+    document.getElementById('comment').value = '';
+    
+    // Reset stars
+    document.querySelectorAll('.rating-stars .star').forEach(star => {
+        star.classList.remove('active');
+    });
+    
     document.getElementById('feedbackModal').style.display = 'block';
+}
+
+function viewFeedback(reportId) {
+    // Fetch feedback data from server
+    fetch(`/api/reports/${reportId}/feedback`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                document.getElementById('viewRatingText').textContent = `${data.feedback.rating}/5`;
+                document.getElementById('viewFeedbackComment').textContent = data.feedback.comment || 'Tidak ada komentar tambahan';
+                document.getElementById('viewFeedbackDate').textContent = data.feedback.created_at;
+                
+                // Set active stars
+                const stars = document.querySelectorAll('#viewFeedbackModal .star');
+                stars.forEach((star, index) => {
+                    if (index < data.feedback.rating) {
+                        star.classList.add('active');
+                    } else {
+                        star.classList.remove('active');
+                    }
+                });
+                
+                document.getElementById('viewFeedbackModal').style.display = 'block';
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            showNotification('Error', 'Gagal memuat feedback', 'error');
+        });
 }
 
 function closeFeedbackModal() {
     document.getElementById('feedbackModal').style.display = 'none';
     currentReportId = null;
-    resetRating();
+    currentReportTitle = null;
+    currentRating = 0;
 }
 
-function resetRating() {
-    document.querySelectorAll('.star').forEach(star => {
-        star.classList.remove('active');
-    });
-    document.getElementById('ratingValue').value = '';
+function closeViewFeedbackModal() {
+    document.getElementById('viewFeedbackModal').style.display = 'none';
 }
 
 // Rating stars functionality
-document.querySelectorAll('.star').forEach(star => {
+document.querySelectorAll('.rating-stars .star').forEach(star => {
     star.addEventListener('click', function() {
         const rating = parseInt(this.getAttribute('data-rating'));
+        currentRating = rating;
         document.getElementById('ratingValue').value = rating;
         
         // Update stars appearance
-        document.querySelectorAll('.star').forEach(s => {
-            if (parseInt(s.getAttribute('data-rating')) <= rating) {
+        document.querySelectorAll('.rating-stars .star').forEach(s => {
+            const starRating = parseInt(s.getAttribute('data-rating'));
+            if (starRating <= rating) {
                 s.classList.add('active');
             } else {
                 s.classList.remove('active');
             }
+        });
+    });
+    
+    // Hover effect
+    star.addEventListener('mouseover', function() {
+        const rating = parseInt(this.getAttribute('data-rating'));
+        document.querySelectorAll('.rating-stars .star').forEach(s => {
+            const starRating = parseInt(s.getAttribute('data-rating'));
+            if (starRating <= rating) {
+                s.classList.add('hover');
+            } else {
+                s.classList.remove('hover');
+            }
+        });
+    });
+    
+    star.addEventListener('mouseout', function() {
+        document.querySelectorAll('.rating-stars .star').forEach(s => {
+            s.classList.remove('hover');
         });
     });
 });
@@ -180,9 +560,15 @@ document.getElementById('feedbackForm').addEventListener('submit', function(e) {
     const comment = document.getElementById('comment').value;
     
     if (!rating) {
-        alert('Harap berikan rating');
+        showNotification('Error', 'Harap berikan rating terlebih dahulu', 'error');
         return;
     }
+    
+    // Show loading state
+    const submitBtn = this.querySelector('button[type="submit"]');
+    const originalText = submitBtn.innerHTML;
+    submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Mengirim...';
+    submitBtn.disabled = true;
     
     fetch(`/report/${currentReportId}/feedback`, {
         method: 'POST',
@@ -194,25 +580,96 @@ document.getElementById('feedbackForm').addEventListener('submit', function(e) {
     .then(response => response.json())
     .then(data => {
         if (data.success) {
-            alert('Terima kasih atas feedback Anda!');
+            showNotification('Berhasil', 'Terima kasih atas feedback Anda!', 'success');
             closeFeedbackModal();
-            location.reload();
+            // Reload page to show updated feedback
+            setTimeout(() => {
+                location.reload();
+            }, 1500);
         } else {
-            alert('Gagal mengirim feedback: ' + data.message);
+            showNotification('Gagal', data.message, 'error');
+            submitBtn.innerHTML = originalText;
+            submitBtn.disabled = false;
         }
     })
     .catch(error => {
         console.error('Error:', error);
-        alert('Terjadi kesalahan saat mengirim feedback');
+        showNotification('Error', 'Terjadi kesalahan saat mengirim feedback', 'error');
+        submitBtn.innerHTML = originalText;
+        submitBtn.disabled = false;
     });
 });
 
-// Close modal when clicking outside
+// Notification function
+function showNotification(title, message, type) {
+    const notification = document.createElement('div');
+    notification.className = `alert alert-${type} notification`;
+    notification.innerHTML = `
+        <strong>${title}</strong>
+        <p>${message}</p>
+        <button type="button" class="close" data-dismiss="alert">&times;</button>
+    `;
+    
+    let container = document.getElementById('notification-container');
+    if (!container) {
+        container = document.createElement('div');
+        container.id = 'notification-container';
+        container.style.position = 'fixed';
+        container.style.top = '20px';
+        container.style.right = '20px';
+        container.style.zIndex = '9999';
+        container.style.maxWidth = '300px';
+        document.body.appendChild(container);
+    }
+    
+    container.appendChild(notification);
+    
+    setTimeout(() => {
+        notification.style.opacity = '0';
+        setTimeout(() => {
+            notification.remove();
+        }, 300);
+    }, 5000);
+    
+    const closeBtn = notification.querySelector('.close');
+    closeBtn.addEventListener('click', function() {
+        notification.style.opacity = '0';
+        setTimeout(() => {
+            notification.remove();
+        }, 300);
+    });
+}
+
+// Close modals when clicking outside
 window.addEventListener('click', function(event) {
-    const modal = document.getElementById('feedbackModal');
-    if (event.target === modal) {
+    const feedbackModal = document.getElementById('feedbackModal');
+    const viewFeedbackModal = document.getElementById('viewFeedbackModal');
+    
+    if (event.target === feedbackModal) {
         closeFeedbackModal();
     }
+    if (event.target === viewFeedbackModal) {
+        closeViewFeedbackModal();
+    }
+});
+
+// Close modals with X buttons
+document.querySelectorAll('.modal .close').forEach(closeBtn => {
+    closeBtn.addEventListener('click', function() {
+        const modal = this.closest('.modal');
+        if (modal.id === 'feedbackModal') {
+            closeFeedbackModal();
+        } else if (modal.id === 'viewFeedbackModal') {
+            closeViewFeedbackModal();
+        }
+    });
+});
+
+// Initialize filters on page load
+document.addEventListener('DOMContentLoaded', function() {
+    // Set initial result count
+    const reportCards = document.querySelectorAll('.report-card');
+    document.getElementById('resultCount').textContent = reportCards.length;
 });
 </script>
 
@@ -226,6 +683,50 @@ window.addEventListener('click', function(event) {
     gap: 1rem;
 }
 
+/* Filter Section Styles */
+.filter-section {
+    background-color: var(--light-color);
+    padding: 1.5rem;
+    border-radius: 8px;
+}
+
+.search-box {
+    margin-bottom: 1.5rem;
+}
+
+.search-box .form-label {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-weight: 600;
+    color: var(--text-color);
+}
+
+.filter-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+.filter-actions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+
+.filter-results {
+    font-weight: 600;
+    color: var(--primary-color);
+    background-color: white;
+    padding: 0.5rem 1rem;
+    border-radius: 20px;
+    border: 1px solid var(--border-color);
+}
+
+/* Reports List Styles */
 .reports-list {
     display: flex;
     flex-direction: column;
@@ -238,6 +739,12 @@ window.addEventListener('click', function(event) {
     box-shadow: var(--shadow);
     padding: 1.5rem;
     border-left: 4px solid var(--primary-color);
+    transition: all 0.3s ease;
+}
+
+.report-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 12px rgba(0,0,0,0.15);
 }
 
 .report-header {
@@ -251,6 +758,7 @@ window.addEventListener('click', function(event) {
     font-size: 1.2rem;
     font-weight: 600;
     margin-bottom: 0.5rem;
+    color: var(--text-color);
 }
 
 .report-meta {
@@ -264,16 +772,25 @@ window.addEventListener('click', function(event) {
 }
 
 .ticket-number {
-    font-family: monospace;
+    font-family: 'Courier New', monospace;
     background-color: var(--light-color);
     padding: 0.25rem 0.5rem;
     border-radius: 4px;
     font-weight: 600;
+    color: var(--primary-color);
+}
+
+.category-badge, .location-badge, .date-badge {
+    background-color: var(--light-color);
+    padding: 0.25rem 0.5rem;
+    border-radius: 4px;
+    font-size: 0.8rem;
 }
 
 .report-description {
     margin-bottom: 1rem;
     line-height: 1.5;
+    color: var(--text-color);
 }
 
 .report-image {
@@ -301,6 +818,7 @@ window.addEventListener('click', function(event) {
 .progress-labels span {
     color: var(--text-color);
     opacity: 0.7;
+    transition: all 0.3s ease;
 }
 
 .progress-labels span.active {
@@ -329,6 +847,9 @@ window.addEventListener('click', function(event) {
     align-items: center;
     flex-wrap: wrap;
     gap: 1rem;
+    margin-top: 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--border-color);
 }
 
 .report-actions {
@@ -346,6 +867,60 @@ window.addEventListener('click', function(event) {
     font-size: 0.9rem;
 }
 
+.admin-reply {
+    color: var(--success-color);
+    font-weight: 600;
+}
+
+/* Feedback Display Styles */
+.feedback-display {
+    background-color: var(--light-color);
+    border-radius: 8px;
+    padding: 1rem;
+    margin-top: 1rem;
+    border-left: 4px solid var(--success-color);
+}
+
+.feedback-header {
+    margin-bottom: 0.5rem;
+    font-weight: 600;
+}
+
+.rating-display {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+}
+
+.rating-display .star {
+    font-size: 1.2rem;
+    color: #ddd;
+}
+
+.rating-display .star.active {
+    color: #ffc107;
+}
+
+.rating-text {
+    font-weight: 600;
+    color: var(--text-color);
+}
+
+.feedback-comment {
+    font-style: italic;
+    margin-bottom: 0.5rem;
+    padding-left: 1rem;
+    border-left: 2px solid var(--primary-color);
+}
+
+.feedback-date {
+    font-size: 0.8rem;
+    color: var(--text-color);
+    opacity: 0.7;
+}
+
+/* Empty State Styles */
 .empty-state {
     text-align: center;
     padding: 3rem;
@@ -412,24 +987,114 @@ window.addEventListener('click', function(event) {
     padding: 1.5rem;
 }
 
-.rating {
-    display: flex;
-    gap: 0.5rem;
-    margin-bottom: 1rem;
+.report-info {
+    background-color: var(--light-color);
+    padding: 0.75rem;
+    border-radius: 4px;
+    margin-bottom: 1.5rem;
+    font-size: 0.9rem;
 }
 
-.star {
-    font-size: 2rem;
+/* Rating Input Styles */
+.rating-input {
+    margin-bottom: 1.5rem;
+}
+
+.rating-stars {
+    display: flex;
+    gap: 0.25rem;
+    justify-content: center;
+    margin-bottom: 0.5rem;
+}
+
+.rating-stars .star {
+    font-size: 2.5rem;
     color: #ddd;
     cursor: pointer;
-    transition: color 0.2s;
+    transition: all 0.2s ease;
 }
 
-.star:hover,
-.star.active {
+.rating-stars .star:hover,
+.rating-stars .star.hover {
+    color: #ffc107;
+    transform: scale(1.1);
+}
+
+.rating-stars .star.active {
     color: #ffc107;
 }
 
+.rating-labels {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.7rem;
+    color: var(--text-color);
+    opacity: 0.7;
+    margin-top: 0.25rem;
+}
+
+/* View Feedback Modal Styles */
+.rating-display-large {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    justify-content: center;
+    margin-bottom: 1rem;
+}
+
+.rating-display-large .star {
+    font-size: 2rem;
+    color: #ddd;
+}
+
+.rating-display-large .star.active {
+    color: #ffc107;
+}
+
+.feedback-comment-large {
+    background-color: var(--light-color);
+    padding: 1rem;
+    border-radius: 6px;
+    margin-bottom: 1rem;
+    font-style: italic;
+    text-align: center;
+}
+
+.feedback-meta {
+    text-align: center;
+    color: var(--text-color);
+    opacity: 0.7;
+}
+
+.feedback-details {
+    text-align: center;
+}
+
+.modal-actions {
+    display: flex;
+    gap: 1rem;
+    justify-content: center;
+    margin-top: 1.5rem;
+}
+
+/* Notification Styles */
+.notification {
+    margin-bottom: 1rem;
+    animation: slideIn 0.3s ease;
+}
+
+@keyframes slideIn {
+    from {
+        transform: translateX(100%);
+        opacity: 0;
+    }
+    to {
+        transform: translateX(0);
+        opacity: 1;
+    }
+}
+
+/* Responsive Design */
 @media (max-width: 768px) {
     .report-header {
         flex-direction: column;
@@ -445,6 +1110,27 @@ window.addEventListener('click', function(event) {
     .report-footer {
         flex-direction: column;
         align-items: flex-start;
+    }
+    
+    .filter-grid {
+        grid-template-columns: 1fr;
+    }
+    
+    .filter-actions {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    
+    .filter-results {
+        text-align: center;
+    }
+    
+    .rating-stars .star {
+        font-size: 2rem;
+    }
+    
+    .rating-labels {
+        font-size: 0.6rem;
     }
     
     .modal-content {

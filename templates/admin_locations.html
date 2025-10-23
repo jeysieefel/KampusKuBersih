@@ -48,9 +48,9 @@
                     {% for item in locations_with_counts %}
                     <div class="location-item" id="location-{{ item.location.id }}">
                         <div class="location-info">
-                            <h4>{{ item.location.name }}</h4>
+                            <h4 id="location-name-{{ item.location.id }}">{{ item.location.name }}</h4>
                             {% if item.location.description %}
-                            <p>{{ item.location.description }}</p>
+                            <p id="location-desc-{{ item.location.id }}">{{ item.location.description }}</p>
                             {% endif %}
                             <small class="location-stats">
                                 {{ item.reports_count }} laporan
@@ -162,22 +162,63 @@ function closeDeleteModal() {
     currentLocationName = null;
 }
 
-// Edit form submission
+// Edit form submission - REAL IMPLEMENTATION
 document.getElementById('editLocationForm').addEventListener('submit', function(e) {
     e.preventDefault();
+    
     const locationId = document.getElementById('editLocationId').value;
     const name = document.getElementById('editLocationName').value;
     const description = document.getElementById('editLocationDesc').value;
     
-    // In a real implementation, this would send an update request to the server
-    // For now, we'll show a success message
-    showNotification('Berhasil', `Lokasi "${name}" berhasil diperbarui!`, 'success');
-    closeEditModal();
+    if (!name.trim()) {
+        showNotification('Error', 'Nama lokasi tidak boleh kosong', 'error');
+        return;
+    }
     
-    // Reload the page to show changes
-    setTimeout(() => {
-        location.reload();
-    }, 1500);
+    // Show loading state
+    const submitBtn = this.querySelector('button[type="submit"]');
+    const originalText = submitBtn.innerHTML;
+    submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Menyimpan...';
+    submitBtn.disabled = true;
+    
+    // Send update request to server
+    fetch(`/admin/locations/${locationId}/edit`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: `name=${encodeURIComponent(name)}&description=${encodeURIComponent(description)}`
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            showNotification('Berhasil', data.message, 'success');
+            
+            // Update the location item in the list
+            const locationNameElement = document.getElementById(`location-name-${locationId}`);
+            const locationDescElement = document.getElementById(`location-desc-${locationId}`);
+            
+            if (locationNameElement) {
+                locationNameElement.textContent = name;
+            }
+            if (locationDescElement) {
+                locationDescElement.textContent = description;
+            }
+            
+            closeEditModal();
+        } else {
+            showNotification('Gagal', data.message, 'error');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        showNotification('Error', 'Terjadi kesalahan saat memperbarui lokasi', 'error');
+    })
+    .finally(() => {
+        // Reset button state
+        submitBtn.innerHTML = originalText;
+        submitBtn.disabled = false;
+    });
 });
 
 // Delete confirmation
@@ -200,6 +241,12 @@ document.getElementById('confirmDeleteBtn').addEventListener('click', function()
                 locationElement.style.opacity = '0';
                 setTimeout(() => {
                     locationElement.remove();
+                    // Update the location count
+                    const locationCount = document.querySelector('.card-header .badge');
+                    if (locationCount) {
+                        const currentCount = parseInt(locationCount.textContent);
+                        locationCount.textContent = `${currentCount - 1} lokasi`;
+                    }
                 }, 300);
             }
         } else {
@@ -216,7 +263,6 @@ document.getElementById('confirmDeleteBtn').addEventListener('click', function()
 
 // Notification function
 function showNotification(title, message, type) {
-    // Create notification element
     const notification = document.createElement('div');
     notification.className = `alert alert-${type} notification`;
     notification.innerHTML = `
@@ -225,7 +271,6 @@ function showNotification(title, message, type) {
         <button type="button" class="close" data-dismiss="alert">&times;</button>
     `;
     
-    // Add to notification container or create one
     let container = document.getElementById('notification-container');
     if (!container) {
         container = document.createElement('div');

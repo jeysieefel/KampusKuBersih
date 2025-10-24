@@ -1,4 +1,3 @@
-
 import os
 import io
 from flask import Flask, render_template, request, jsonify, redirect, url_for, flash, send_from_directory, send_file
@@ -97,7 +96,9 @@ def register():
         email = request.form.get('email')
         password = request.form.get('password')
         confirm_password = request.form.get('confirm_password')
-        role = request.form.get('role', 'student')
+        
+        # HANYA BISA DAFTAR SEBAGAI STUDENT UNTUK REGISTRASI PUBLIK
+        role = 'student'
         
         if password != confirm_password:
             flash('Password tidak cocok', 'error')
@@ -121,6 +122,45 @@ def register():
     
     return render_template('register.html')
 
+@app.route('/admin/users/new', methods=['GET', 'POST'])
+@login_required
+def create_admin_user():
+    """Route khusus untuk admin membuat admin/user baru"""
+    if current_user.role != 'admin':
+        flash('Anda tidak memiliki akses ke halaman ini', 'error')
+        return redirect(url_for('dashboard_student'))
+    
+    if request.method == 'POST':
+        username = request.form.get('username')
+        email = request.form.get('email')
+        password = request.form.get('password')
+        confirm_password = request.form.get('confirm_password')
+        role = request.form.get('role', 'student')
+        
+        # Validasi
+        if password != confirm_password:
+            flash('Password tidak cocok', 'error')
+            return render_template('admin_create_user.html')
+        
+        if User.query.filter_by(username=username).first():
+            flash('Username sudah digunakan', 'error')
+            return render_template('admin_create_user.html')
+        
+        if User.query.filter_by(email=email).first():
+            flash('Email sudah digunakan', 'error')
+            return render_template('admin_create_user.html')
+        
+        # Buat user baru
+        user = User(username=username, email=email, role=role)
+        user.set_password(password)
+        db.session.add(user)
+        db.session.commit()
+        
+        flash(f'Akun {role} berhasil dibuat!', 'success')
+        return redirect(url_for('admin_dashboard'))
+    
+    return render_template('admin_create_user.html')
+
 @app.route('/logout')
 @login_required
 def logout():
@@ -143,7 +183,7 @@ def report_history():
         return redirect(url_for('admin_dashboard'))
     
     user_reports = Report.query.filter_by(user_id=current_user.id).order_by(Report.created_at.desc()).all()
-    categories = Category.query.all()  # Tambahkan ini
+    categories = Category.query.all()
     
     return render_template('report_history.html', reports=user_reports, categories=categories)
 
@@ -212,9 +252,6 @@ def new_report():
         
         ticket_number = generate_ticket_number()
         
-        # =============================================================
-        # CREATE REPORT WITH PROPER TIMEZONE AND USER TRACKING
-        # =============================================================
         report = Report(
             title=title,
             description=description,
@@ -225,7 +262,6 @@ def new_report():
             image_filename=image_filename,
             ticket_number=ticket_number,
             user_id=current_user.id
-            # created_at and updated_at will be set automatically by model
         )
         
         db.session.add(report)
@@ -235,16 +271,12 @@ def new_report():
         current_user.points += 10
         db.session.commit()
         
-        # =============================================================
-        # LOG REPORT CREATION FOR DEBUGGING
-        # =============================================================
         print(f"✅ LAPORAN DIBUAT:")
         print(f"   - Ticket: {ticket_number}")
         print(f"   - User: {current_user.username} (ID: {current_user.id})")
         print(f"   - Anonymous: {anonymous}")
         print(f"   - Created At: {report.created_at}")
         print(f"   - WIB Time: {report.get_formatted_created_at()}")
-        # =============================================================
         
         flash('Laporan berhasil dikirim!', 'success')
         return redirect(url_for('dashboard_student'))
@@ -655,7 +687,6 @@ def delete_location(location_id):
     except Exception as e:
         db.session.rollback()
         return jsonify({'success': False, 'message': 'Terjadi kesalahan saat menghapus lokasi'})
-    
 
 @app.route('/admin/locations/<int:location_id>/edit', methods=['POST'])
 @login_required

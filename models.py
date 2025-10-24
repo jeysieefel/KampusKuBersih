@@ -20,7 +20,7 @@ class User(UserMixin, db.Model):
     username = db.Column(db.String(80), unique=True, nullable=False, index=True)
     email = db.Column(db.String(120), unique=True, nullable=False, index=True)
     password_hash = db.Column(db.String(128))
-    role = db.Column(db.String(20), nullable=False)  # 'student' or 'admin'
+    role = db.Column(db.String(20), nullable=False, default='student')  # Default sebagai student
     points = db.Column(db.Integer, default=0)
     created_at = db.Column(db.DateTime, default=lambda: get_indonesia_time())
     
